@@ -122,14 +122,15 @@ def us_close(flows: dict, today: date) -> dict:
     """The last US session before today's (official closes, the market diary's figures): recorded with every autopilot
     decision (owner, 17 Nov 2026: "US last close is relevant, we cant ignore completely"), so paper results can show
     whether it should steer the choice; the 17 Nov test found it adds nothing beyond the opening gap yet."""
-    # 23 Nov 2026: FRED publishes a US close a day late, so the latest session row often has none yet at 09:30 (20 and
-    # 23 Nov recorded blanks); the last session that has one is used, with its date
-    days = sorted(d for d in (flows or {}) if d < today.isoformat()
-                  and ((flows[d] or {}).get("sp500_chg") is not None or (flows[d] or {}).get("nasdaq_chg") is not None))
-    if not days:
+    # 1 Dec 2026: the same figures the strategies read (trader/market.py us_figures: a session at least two days back,
+    # the same rule as the back-tests), each with its own session
+    from .market import us_figures
+    u = us_figures(flows or {}, sorted(flows or {}), today.isoformat())
+    if not u:
         return {}
-    f = flows[days[-1]] or {}
-    return {"session": days[-1], "sp500": f.get("sp500_chg"), "nasdaq": f.get("nasdaq_chg")}
+    sp, nq = u.get("sp500_chg"), u.get("nasdaq_chg")
+    return {"session": (sp or nq)[1], "sp500": sp[0] if sp else None, "nasdaq": nq[0] if nq else None,
+            **({"nasdaq_session": nq[1]} if sp and nq and nq[1] != sp[1] else {})}
 
 
 def match_choice(b: dict, today: date, gap: float | None = None) -> tuple[dict | None, str]:

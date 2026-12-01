@@ -142,6 +142,11 @@ the recorded bid / ask; portfolio of small uncorrelated strategies sharing the d
 - Data for strategies: official only (owner). NSDL FPI + rate, FRED US close, MCX gold / crude closes from 2023; NSE DII
   from 14 Nov 2026. No news.
 
+### Tue 1 Dec 2026
+- US close: live and back-tests now read the same figure (a session at least two days back; FRED is a day late).
+  Trading machine restart after 15:30 today; research machine pulled at once. Check: the research log shows
+  "ideas left on the old US rule" falling to 0, and the next autopilot day enters when its rule holds.
+
 ### Open items, in order
 0. Fixed 21:15 14 Nov: the machine starts `breeze.yml` as a manual run, whose default was the sign-in test
    (`diag_breeze`), so the 21:00 run downloaded nothing (no loss: the day's allowance was used, 5,140). Default is now

@@ -476,6 +476,52 @@ def needs_of(defn: dict) -> tuple:
                         & set(MARKET)))
 
 
+# 1 Dec 2026: the US closes are now read as the program can read them live (trader/market.py US_LAG_DAYS); ideas that
+# read them were tested on figures not yet published at the open, so they are tested again under the new rule.
+US_RULE = 2
+
+
+def current(rec: dict | None) -> bool:
+    """A ledger record tested under today's settings (cost, and for ideas reading a US close, the US rule)."""
+    from .market import US_KEYS
+    if not rec or rec.get("cost") != COST_VERSION or not rec.get("stored"):
+        return False
+    if rec.get("us_rule") == US_RULE:
+        return True
+    if rec.get("strategy"):
+        return not set(needs_of(rec["strategy"])) & set(US_KEYS)
+    if rec.get("family") == "ai":                               # settings only in its results file: see stale_us
+        return False
+    return not set(NEEDS.get(rec.get("family"), ())) & set(US_KEYS)
+
+
+def stale_us(ledger: dict, limit: int, log=print) -> list[tuple[str, dict, dict | None, str]]:
+    """Ideas tested on the old US rule, rebuilt from their results files and tested again under their own key (the
+    rules engine has changed since some were made, so a rebuilt key can differ; the market match reads every stored
+    idea). Recommended ones first. Gemini ideas that read no US close are marked current, so each file is read once."""
+    from .market import US_KEYS
+    rows = [(k, r) for k, r in ledger.items() if r.get("cost") == COST_VERSION and r.get("stored") and not current(r)]
+    rows.sort(key=lambda kr: (kr[1].get("stage") != "recommended", kr[1].get("family") != "ai"))
+    out, read = [], 0
+    for k, r in rows:
+        if len(out) >= limit or read >= 4 * limit:
+            break
+        read += 1
+        try:
+            st = (load(RESULTS.format(key=k)) or {}).get("strategy")
+        except Exception:                                        # noqa: BLE001
+            st = None
+        if not st:
+            continue
+        if set(needs_of(st)) & set(US_KEYS):
+            out.append((r.get("family") or "ai", dict(st, name=r.get("name") or st.get("name"), _key=k), r.get("params"),
+                        r.get("why") or ""))
+        else:
+            r["us_rule"] = US_RULE
+    log(f"research: {len(rows)} ideas left on the old US rule; {len(out)} tested again this run (1 Dec 2026 rule)")
+    return out
+
+
 def coverage(fam: str, mkt, sessions: list, need: tuple | None = None) -> float:
     """Share of the development period's sessions whose figures (as a strategy would read them that morning, on NIFTY)
     include everything the family needs; 1.0 when it needs none. Below NEEDS_COVER the family waits, so half-filled
@@ -503,7 +549,7 @@ def candidates(ledger: dict, rnd: random.Random, n: int, ready: set) -> list[tup
             while per[fam]:
                 fam_, d, p, why = per[fam].pop()
                 kd = key_of(d)
-                if kd not in ledger or ledger[kd].get("cost") != COST_VERSION or not ledger[kd].get("stored"):
+                if not current(ledger.get(kd)):
                     out.append((fam_, d, p, why))
                     break
             if len(out) >= n:
@@ -540,10 +586,11 @@ def evaluate(fam: str, defn: dict, p: dict | None, why: str, ledger: dict, deadl
 
 
 def _evaluate(fam: str, defn: dict, p: dict | None, why: str, ledger: dict, deadline: float, log=print) -> dict:
-    k = key_of(defn)
+    k = defn.get("_key") or key_of(defn)                       # a re-test keeps the idea's own key (stale_us)
+    defn = {x: v for x, v in defn.items() if x != "_key"}
     rec = {"key": k, "family": fam, "name": defn["name"], "why": why, "params": p, "cost": COST_VERSION,
-           "tested": datetime.now(IST).isoformat(timespec="minutes")}
-    if k in ledger and ledger[k].get("cost") != COST_VERSION:   # tested before under an older cost: kept for the record
+           "us_rule": US_RULE, "tested": datetime.now(IST).isoformat(timespec="minutes")}
+    if k in ledger and not current(ledger[k]):                 # tested before under older settings: kept for the record
         old = ledger[k]
         rec["earlier"] = (old.get("earlier") or []) + [{x: old.get(x) for x in ("stage", "why_failed", "dev", "tested", "cost")}]
     # every test ever run counts towards the luck bar, earlier cost settings included
@@ -678,7 +725,7 @@ def _eval_safe(fam, d, p, why, ledger, deadline):
     try:
         return evaluate(fam, d, p, why, ledger, deadline)
     except Exception as exc:                                     # noqa: BLE001
-        return {"key": key_of(d), "family": fam, "name": d.get("name"), "why": why, "stage": "error", "cost": COST_VERSION,
+        return {"key": d.get("_key") or key_of(d), "family": fam, "name": d.get("name"), "why": why, "stage": "error", "cost": COST_VERSION,
                 "why_failed": str(exc)[:200], "tested": datetime.now(IST).isoformat(timespec="minutes")}
 
 
@@ -720,6 +767,7 @@ def main() -> int:
         print("waiting for data (% of the development period covered): " + ", ".join(f"{f} {c}%" for f, c in waiting.items()))
     recheck(ledger, deadline)
     queue = candidates(ledger, rnd, a.max, ready)
+    queue = stale_us(ledger, a.max) + queue                            # 1 Dec 2026: Gemini ideas reading a US close first
     if not a.no_ai:
         for f, d, w in ai_ideas(ledger):
             c = coverage("ai", mkt, sessions, needs_of(d))
@@ -730,8 +778,7 @@ def main() -> int:
     print(f"research: {len(ledger)} ideas in the ledger; {len(queue)} to try; {a.minutes:.0f} minutes; "
           f"{a.workers} at a time", flush=True)
     stop = lambda: time.time() > deadline or (not a.anytime and market_hours(datetime.now(IST)))
-    fresh = lambda d: not (key_of(d) in ledger and ledger[key_of(d)].get("cost") == COST_VERSION
-                           and ledger[key_of(d)].get("stored"))
+    fresh = lambda d: not current(ledger.get(d.get("_key") or key_of(d)))
     done = 0
 
     def keep(rec: dict, secs: float) -> None:

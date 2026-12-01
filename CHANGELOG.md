@@ -2,6 +2,20 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Tue 1 Dec 2026, ~10:30 IST: the US close is read the same way live and in back-tests
+- Why: no trade on 26, 27 and 30 Nov. Autopilot picked strategies that need last night's S&P 500 ("FII Cash Outflow
+  SP500 Drop Iron Condor", "Global Green Gap Down Short Strangle"), but FRED publishes it about a day late: in every
+  morning copy of the diary from 20 to 30 Nov 2026 but one (1 Dec), last night's S&P was still blank at the open, so the
+  rule read "not ready" all day. Back-tests read the figure, so they were scored on information the program never has
+  at 09:15, and the market match chose on those results.
+- Now (`trader/market.py` `us_figures`, owner: "YES FIX IT"): for both, the US close of the latest session at least two
+  calendar days back that has the figure (Tue reads Fri, Wed reads Mon; US holidays skipped). Autopilot's journal shows
+  the same figures with their session (`trader/autopilot.py` `us_close`).
+- Research bot (`trader/research.py`): every idea that reads a US close (the flows family and Gemini ideas) is tested
+  again under the new rule, under its own key, recommended ones first; its results file is replaced, so the evening
+  market match reads the new figures as they come in. Other ideas are untouched.
+- Self-test 275/275, with the real morning copies of 25, 26 and 27 Nov as cases.
+
 ## Fri 27 Nov 2026, ~07:45 IST: ICICI sign-in removed from the phone
 - Owner: remove the ICICI sign-in button. The ICICI history download finished on Thu 26 Nov 2026 (413 expiries, none
   left); each new day's prices come from the trading machine's IBKR recorder, so the daily ICICI sign-in has no use.

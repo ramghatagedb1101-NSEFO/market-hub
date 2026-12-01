@@ -841,6 +841,44 @@ def test_morning_inputs():
     ok("inputs: US close from the last session that has one", us_close(f, _d(2026, 11, 20)) == {"session": "2026-11-18", "sp500": -0.23, "nasdaq": 0.42})
 
 
+def test_us_close_lag():
+    """1 Dec 2026: FRED's S&P 500 for last night was blank at the open in every morning copy from 20 to 30 Nov 2026 but
+    one, so live rules read "not ready" while back-tests read the figure. Both now read a session at least two days
+    back, the latest that has the figure (the real morning copies below)."""
+    from trader.market import Market
+    from trader.autopilot import us_close
+    from datetime import date as _d
+    # the diary as it stood at 08:12 IST Fri 27 Nov 2026 (25 Nov S&P late, 26 Nov a US holiday)
+    morn = {"2026-11-23": {"sp500_chg": 4.73, "nasdaq_chg": 6.51}, "2026-11-24": {"sp500_chg": -0.5, "nasdaq_chg": -1.48},
+            "2026-11-25": {"nasdaq_chg": -0.62}, "2026-11-26": {"usdinr_chg": -0.33}}
+    full = dict(morn, **{"2026-11-25": {"sp500_chg": -0.25, "nasdaq_chg": -0.62}})
+    live, test = Market({}, morn).prev("NIFTY", "2026-11-27"), Market({}, full).prev("NIFTY", "2026-11-27")
+    ok("us lag: live reads a figure, not a blank", live.get("sp500_chg") == -0.5 and live.get("nasdaq_chg") == -0.62, live)
+    ok("us lag: back-test reads the same S&P figure", test.get("sp500_chg") == -0.25 and live.get("usdinr_chg") == -0.33, test)
+    # the morning copies of Wed 25 and Thu 26 Nov: live and back-test now agree exactly
+    m25 = {"2026-11-20": {"sp500_chg": -3.7}, "2026-11-23": {"sp500_chg": 4.73}, "2026-11-24": {}}
+    f25 = dict(m25, **{"2026-11-24": {"sp500_chg": -0.5}})
+    ok("us lag: Wed reads Mon, live = back-test", Market({}, m25).prev("NIFTY", "2026-11-25")["sp500_chg"]
+       == Market({}, f25).prev("NIFTY", "2026-11-25")["sp500_chg"] == 4.73)
+    ok("us lag: Tue reads Fri", Market({}, {"2026-11-27": {"sp500_chg": 1.6}, "2026-11-30": {"sp500_chg": 0.65}}).prev("NIFTY", "2026-12-01")["sp500_chg"] == 1.6)
+    ok("us lag: nothing within a week -> blank", Market({}, {"2026-11-01": {"sp500_chg": 1}}).prev("NIFTY", "2026-11-27")["sp500_chg"] is None)
+    ok("us lag: the journal shows what the rules read", us_close(morn, _d(2026, 11, 27))
+       == {"session": "2026-11-24", "sp500": -0.5, "nasdaq": -0.62, "nasdaq_session": "2026-11-25"}, us_close(morn, _d(2026, 11, 27)))
+
+
+def test_research_us_retest():
+    """1 Dec 2026: research ideas that read a US close are tested again under the new rule, under their own key."""
+    from trader.research import COST_VERSION, US_RULE, current
+    base = {"cost": COST_VERSION, "stored": True}
+    us = {"groups": [{"signals": [{"type": "compare", "left": {"src": "sp500_chg"}, "op": "<", "right": {"src": "value", "value": -1}}]}]}
+    ok("retest: a flows idea on the old rule is stale", not current(dict(base, family="flows_follow")))
+    ok("retest: a condor idea stays current", current(dict(base, family="vol_condor")))
+    ok("retest: a Gemini idea waits for its file check", not current(dict(base, family="ai")))
+    ok("retest: an idea reading the S&P is stale", not current(dict(base, family="ai", strategy=us)))
+    ok("retest: once re-tested it is current", current(dict(base, family="flows_follow", us_rule=US_RULE)))
+    ok("retest: an older cost is stale anyway", not current({"cost": COST_VERSION - 1, "stored": True, "us_rule": US_RULE}))
+
+
 def test_sim_broker():
     """22 Nov 2026 (IBKR switched off program orders for India): orders are filled by the program on live quotes; the
     stop, the trailing stop and expiry settlement work, and the book survives a restart."""
@@ -957,7 +995,7 @@ def test_first_choice():
     ok("first: passed one done for the day -> evening pick", (first_choice(b, {"NIFTY": "expiry_day"}, 0.1, t, {"p_a"})[0] or {}).get("id") == "m_m")
     ok("first: both done -> watch", first_choice(b, {"NIFTY": "expiry_day"}, 0.1, t, {"p_a", "m_m"})[0] is None)
     u = us_close({"2026-11-14": {"sp500_chg": 0.4}, "2026-11-16": {"sp500_chg": -1.92, "nasdaq_chg": -2.1}, "2026-11-17": {"sp500_chg": 9}}, t)
-    ok("first: US close is the last session before today", u == {"session": "2026-11-16", "sp500": -1.92, "nasdaq": -2.1}, u)
+    ok("first: US close is two days back at least (1 Dec 2026 rule)", u == {"session": "2026-11-14", "sp500": 0.4, "nasdaq": None}, u)
 
 
 def test_autopilot_off_clears():
@@ -1006,7 +1044,7 @@ def test_live_push():
 
 
 def main() -> int:
-    for t in [test_holidays_reload, test_suggest, test_morning_inputs, test_sim_broker, test_refused, test_feed_watch, test_feed_frozen, test_first_choice, test_fill_idle, test_emergency_stop, test_indicators, test_rules, test_compare_and_groups, test_regime_autopilot_by_strategy, test_summary, test_stop_hit, test_trail, test_no_trail_without_gain, test_hedge_has_no_stop,
+    for t in [test_holidays_reload, test_suggest, test_morning_inputs, test_us_close_lag, test_research_us_retest, test_sim_broker, test_refused, test_feed_watch, test_feed_frozen, test_first_choice, test_fill_idle, test_emergency_stop, test_indicators, test_rules, test_compare_and_groups, test_regime_autopilot_by_strategy, test_summary, test_stop_hit, test_trail, test_no_trail_without_gain, test_hedge_has_no_stop,
               test_kill_switch_no_double_sell, test_refusals, test_stale_price, test_settlement, test_condor, test_week, test_range_filter, test_both_directions,
               test_kicker_matches_crons, test_fast_signals, test_recorder_merge, test_market_signals, test_packages, test_session_rules, test_live_push, test_no_ceiling_when_trailing, test_autopilot_off_clears, test_match_choice]:
         t()

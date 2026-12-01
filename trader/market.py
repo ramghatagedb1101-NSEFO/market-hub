@@ -30,6 +30,32 @@ FLOW_KEYS = ("fii_cash", "dii_cash", "sp500_chg", "nasdaq_chg", "usdinr_chg", "g
 LIVE_FILE = os.getenv("MARKET_FILE") or "/opt/trader/market.json"
 LIVE_FLOWS = os.getenv("FLOWS_FILE") or "/opt/trader/flows.json"
 MAX_AGE_DAYS = 7                    # a weekend plus the longest run of market holidays
+# 1 Dec 2026 (owner: "YES FIX IT"): FRED publishes a US close about a day late. In every morning copy of the diary from
+# 20 Nov to 30 Nov 2026 but one, last night's S&P 500 was still blank at the open, so live rules read a blank ("not
+# ready") while back-tests read the figure: autopilot picked US-based strategies that could never enter (26, 27, 30 Nov).
+# One rule for both now: the US close of a session at least US_LAG_DAYS calendar days before the day (Tue reads Fri's,
+# Wed reads Mon's), the latest such session that has the figure (US holidays and late figures skipped).
+US_KEYS = ("sp500_chg", "nasdaq_chg")
+US_LAG_DAYS = 2
+
+
+def us_figures(flows: dict, fdays: list, day: str) -> dict:
+    """{key: (value, session)} for the US closes as the program may read them on day (see US_LAG_DAYS)."""
+    import bisect
+    d = date.fromisoformat(day)
+    last = (d - timedelta(days=US_LAG_DAYS)).isoformat()
+    oldest = (d - timedelta(days=MAX_AGE_DAYS)).isoformat()
+    out = {}
+    j = bisect.bisect_right(fdays, last)
+    for k in US_KEYS:
+        for i in range(j - 1, -1, -1):
+            if fdays[i] < oldest:
+                break
+            v = (flows.get(fdays[i]) or {}).get(k)
+            if v is not None:
+                out[k] = (v, fdays[i])
+                break
+    return out
 
 # Scheduled days that move the market (dates checked against the official calendars; see hub/expiry_history.py EVENTS)
 from hub.expiry_history import EVENTS  # noqa: E402
@@ -82,7 +108,10 @@ class Market:
             out = flat(self.t[self.days[i - 1]], index) if i and self.days[i - 1] >= oldest else {}
             j = bisect.bisect_left(self.fdays, d)                # the diary: the last session before the day
             if j and self.fdays[j - 1] >= oldest:
-                out.update({k: self.f[self.fdays[j - 1]].get(k) for k in FLOW_KEYS})
+                out.update({k: self.f[self.fdays[j - 1]].get(k) for k in FLOW_KEYS if k not in US_KEYS})
+            if self.fdays:                                     # the US closes: one rule, live and back-tests alike
+                us = us_figures(self.f, self.fdays, d)
+                out.update({k: us[k][0] if k in us else None for k in US_KEYS})
             self.memo[key] = out
         return self.memo[key]
 
