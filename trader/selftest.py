@@ -877,6 +877,28 @@ def test_research_us_retest():
     ok("retest: an idea reading the S&P is stale", not current(dict(base, family="ai", strategy=us)))
     ok("retest: once re-tested it is current", current(dict(base, family="flows_follow", us_rule=US_RULE)))
     ok("retest: an older cost is stale anyway", not current({"cost": COST_VERSION - 1, "stored": True, "us_rule": US_RULE}))
+    # 1 Dec 2026, 16:00: the picker reads the gzip files, re-queues US readers under their own key, marks the rest
+    from trader.research import stale_us
+    flat = {"groups": [{"signals": [{"type": "compare", "left": {"src": "vix"}, "op": "<", "right": {"src": "value", "value": 20}}]}]}
+    files = {"aaa": {"strategy": us}, "bbb": {"strategy": flat}, "ccc": None}
+    led = {k: dict(base, family="ai", name=k) for k in files}
+    led["ddd"] = dict(base, family="flows_follow", name="ddd")
+    seen = []
+
+    def read(path):
+        k = path.rsplit("/", 1)[-1].split(".")[0]
+        seen.append(k)
+        if k == "ddd":
+            raise OSError("refused")
+        return files[k]
+    q = stale_us(led, 50, log=lambda *_: None, read=read)
+    ok("retest: a US reader is queued under its own key", [d.get("_key") for _, d, _, _ in q] == ["aaa"])
+    ok("retest: no US close or no file: marked", led["bbb"].get("us_rule") == US_RULE and led["ccc"].get("us_rule") == US_RULE)
+    ok("retest: a failed read is not marked", "us_rule" not in led["ddd"] and current(led["bbb"]) and not current(led["ddd"]))
+    ok("retest: each file read once", sorted(seen) == ["aaa", "bbb", "ccc", "ddd"])
+    seen.clear()
+    stale_us(led, 50, log=lambda *_: None, read=read)
+    ok("retest: marked ones are not read again", sorted(seen) == ["aaa", "ddd"])
 
 
 def test_official_prev_close():

@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Tue 1 Dec 2026, ~16:15 IST: research re-tests fixed; they had used up the GitHub allowance
+- The 10:30 change (ideas reading a US close tested again) read the ideas' results files with the plain reader, but
+  they are gzip-compressed: every read failed silently, so 0 of 2,452 were re-tested, and the research loop (up to 800
+  ideas a run, runs back to back) fetched 3,200 files a run. That used up the account's 5,000-an-hour GitHub allowance
+  at 15:41 (research runs then stopped on "403" reading the ledger; my own checks waited 11 minutes).
+- Now the gzip reader (`hub/breeze_history.load_gz`), at most 200 files a run, and the first failed read ends the
+  reading for that run. A file read once is never read again: the idea is re-queued (reads a US close) or marked.
+- Checked on real files: the 2,347 older grid ideas were made before their family added the S&P condition, so they
+  never read the US close and are marked without a re-test; Gemini ideas that do read it are re-tested.
+- Day's trading (paper): expiry-day strangle +₹255 after charges (target at 12:09); then the evening pick (Gap Down
+  RSI put) entered 12:09 and hit its stop at 12:16, -₹1,332. Day -₹1,077. Machine restarted 15:55 (gap fix live).
+
 ## Tue 1 Dec 2026, ~10:45 IST: opening gap from NSE's close; evening pick never lost in a sync
 - Opening gap: at 09:30 it read +0.22% for a real -0.47% (NSE close 30 Nov 26,150.55; NIFTY opened ~26,030). IBKR's
   own previous close had not arrived, and the stand-in was the previous session's last minute, which IBKR freezes from

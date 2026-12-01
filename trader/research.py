@@ -495,31 +495,40 @@ def current(rec: dict | None) -> bool:
     return not set(NEEDS.get(rec.get("family"), ())) & set(US_KEYS)
 
 
-def stale_us(ledger: dict, limit: int, log=print) -> list[tuple[str, dict, dict | None, str]]:
+def stale_us(ledger: dict, limit: int, log=print, read=None) -> list[tuple[str, dict, dict | None, str]]:
     """Ideas tested on the old US rule, rebuilt from their results files and tested again under their own key (the
-    rules engine has changed since some were made, so a rebuilt key can differ; the market match reads every stored
-    idea). Recommended ones first. Gemini ideas that read no US close are marked current, so each file is read once."""
+    rules engine has changed since most were made, so a rebuilt key differs; the market match reads every stored
+    idea). Recommended ones first. Ideas that read no US close, or whose file is gone, are marked, so each file is
+    read once.
+    1 Dec 2026, 16:00: the files are gzip-compressed; the plain reader failed on every one, silently, so nothing was
+    re-tested and the research loop (--max 800) fetched 3,200 files a run, about every 30 seconds, which used up the
+    account's GitHub allowance (5,000 an hour) at 15:41. Now: the gzip reader, at most READ_CAP files a run, and the
+    first failed read ends the reading for this run."""
     from .market import US_KEYS
+    if read is None:
+        from hub.breeze_history import load_gz as read
     rows = [(k, r) for k, r in ledger.items() if r.get("cost") == COST_VERSION and r.get("stored") and not current(r)]
     rows.sort(key=lambda kr: (kr[1].get("stage") != "recommended", kr[1].get("family") != "ai"))
-    out, read = [], 0
+    out, reads = [], 0
     for k, r in rows:
-        if len(out) >= limit or read >= 4 * limit:
+        if len(out) >= limit or reads >= READ_CAP:
             break
-        read += 1
+        reads += 1
         try:
-            st = (load(RESULTS.format(key=k)) or {}).get("strategy")
-        except Exception:                                        # noqa: BLE001
-            st = None
-        if not st:
-            continue
-        if set(needs_of(st)) & set(US_KEYS):
+            st = (read(RESULTS.format(key=k)) or {}).get("strategy")
+        except Exception as e:                                   # noqa: BLE001
+            log(f"research: results file of {k} not read ({type(e).__name__}); re-tests continue next run")
+            break
+        if st and set(needs_of(st)) & set(US_KEYS):
             out.append((r.get("family") or "ai", dict(st, name=r.get("name") or st.get("name"), _key=k), r.get("params"),
                         r.get("why") or ""))
-        else:
+        else:                                                    # reads no US close, or no file to re-test from
             r["us_rule"] = US_RULE
     log(f"research: {len(rows)} ideas left on the old US rule; {len(out)} tested again this run (1 Dec 2026 rule)")
     return out
+
+
+READ_CAP = 200          # results files read per run for re-tests (each run takes 15+ minutes when it has work)
 
 
 def coverage(fam: str, mkt, sessions: list, need: tuple | None = None) -> float:

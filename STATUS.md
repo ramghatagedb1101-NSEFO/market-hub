@@ -144,9 +144,11 @@ the recorded bid / ask; portfolio of small uncorrelated strategies sharing the d
 
 ### Tue 1 Dec 2026
 - US close: live and back-tests now read the same figure (a session at least two days back; FRED is a day late).
-  Trading machine restarted 09:00 (US rule); restart again after 15:30 for the opening-gap fix (NSE close first).
-  Research machine pulled at once. Check: the research log shows
-  "ideas left on the old US rule" falling to 0, and the next autopilot day enters when its rule holds.
+  Trading machine restarted 09:00 (US rule) and 15:55 (opening gap from NSE's close): both live from Wed 2 Dec.
+  Research re-tests were reading nothing until 16:15 (gzip files; it also used up the GitHub allowance at 15:41).
+  Check: the research log's "ideas left on the old US rule" falls from 2,452 to 0 within the hour, and GitHub's
+  allowance stays healthy.
+- Day: strangle +₹255 (target 12:09); evening pick (Gap Down RSI put) stopped 12:16, -₹1,332; day -₹1,077.
 
 ### Open items, in order
 0. Fixed 21:15 14 Nov: the machine starts `breeze.yml` as a manual run, whose default was the sign-in test
