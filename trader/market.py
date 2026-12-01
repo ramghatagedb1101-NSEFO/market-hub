@@ -116,6 +116,16 @@ class Market:
         return self.memo[key]
 
 
+def last_close(m: "Market", index: str, day: str) -> float | None:
+    """NSE's official close of the last session before day (the daily table), within MAX_AGE_DAYS; None without one."""
+    import bisect
+    i = bisect.bisect_left(m.days, day)
+    if not i or m.days[i - 1] < (date.fromisoformat(day) - timedelta(days=MAX_AGE_DAYS)).isoformat():
+        return None
+    v = ((m.t.get(m.days[i - 1]) or {}).get(index) or {}).get("close")
+    return float(v) if isinstance(v, (int, float)) and v > 0 else None
+
+
 class LiveMarket(Market):
     """The machine's copy; re-read when algo-sync replaces the file."""
 

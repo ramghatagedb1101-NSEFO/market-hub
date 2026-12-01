@@ -168,7 +168,17 @@ class IBKR:
         t = self._index(index)
         if t.close == t.close and t.close and t.close > 0:
             return t.close
-        return prev_session_close(self.bars.get(index) or [], datetime.now().date())
+        # 1 Dec 2026: the stand-in was the previous session's last minute, but IBKR's NIFTY price stands still from 15:15
+        # (WATCH_UNTIL), so after a late move it was wrong (30 Nov: +2.1% day, 09:30 gap read +0.22% for a real -0.47%).
+        # NSE's official close (market.json, copied by algo-sync) comes first now; the last minute only without it.
+        from .market import last_close
+        today = datetime.now().date()
+        try:
+            self.market(index, today)                  # loads / re-reads market.json
+            official = last_close(self._mkt, index, today.isoformat())
+        except Exception:                              # noqa: BLE001
+            official = None
+        return official or prev_session_close(self.bars.get(index) or [], today)
 
     def is_day_before(self, expiry: str) -> bool:
         """True when the next trading session after today is that expiry."""

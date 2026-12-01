@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Tue 1 Dec 2026, ~10:45 IST: opening gap from NSE's close; evening pick never lost in a sync
+- Opening gap: at 09:30 it read +0.22% for a real -0.47% (NSE close 30 Nov 26,150.55; NIFTY opened ~26,030). IBKR's
+  own previous close had not arrived, and the stand-in was the previous session's last minute, which IBKR freezes from
+  15:15 (23 Nov finding): 30 Nov rose late (+2.1% day), so the stand-in was ~180 points low. Now NSE's official close
+  from market.json (already on the machine) comes first (`trader/market.py` `last_close`, `trader/ibkr.py`). A wrong
+  gap can wrongly sit out, or wrongly trade, the big-gap (0.8%) days. Takes effect at the restart after 15:30 today.
+- Evening pick: at 09:50 the relay's read of site/match.json failed once, so the machine received no evening pick and
+  no passed list and autopilot said "watching only" until the 10:00 sync. algo-sync now fills both straight from the
+  private repo when the relay returns neither (`.github/scripts/strategies_fill.py`).
+- Today: the expiry-day strangle entered at 10:01 as planned (26300 CE / 25700 PE, ₹699 premium); neither fault
+  changed it.
+
 ## Tue 1 Dec 2026, ~10:30 IST: the US close is read the same way live and in back-tests
 - Why: no trade on 26, 27 and 30 Nov. Autopilot picked strategies that need last night's S&P 500 ("FII Cash Outflow
   SP500 Drop Iron Condor", "Global Green Gap Down Short Strangle"), but FRED publishes it about a day late: in every

@@ -879,6 +879,17 @@ def test_research_us_retest():
     ok("retest: an older cost is stale anyway", not current({"cost": COST_VERSION - 1, "stored": True, "us_rule": US_RULE}))
 
 
+def test_official_prev_close():
+    """1 Dec 2026: without IBKR's close at 09:30, the opening gap uses NSE's official close, not the frozen 15:15 minute."""
+    from trader.market import Market, last_close
+    m = Market({"2026-11-27": {"NIFTY": {"close": 25607.2}}, "2026-11-30": {"NIFTY": {"close": 26150.55}},
+                "2026-12-01": {"NIFTY": {"close": 1}}})
+    ok("close: the session before the day", last_close(m, "NIFTY", "2026-12-01") == 26150.55)
+    ok("close: never the day's own", last_close(m, "NIFTY", "2026-12-02") == 1.0)
+    ok("close: none for another index", last_close(m, "BANKNIFTY", "2026-12-01") is None)
+    ok("close: none when older than a week", last_close(m, "NIFTY", "2026-12-20") is None)
+
+
 def test_sim_broker():
     """22 Nov 2026 (IBKR switched off program orders for India): orders are filled by the program on live quotes; the
     stop, the trailing stop and expiry settlement work, and the book survives a restart."""
@@ -1044,7 +1055,7 @@ def test_live_push():
 
 
 def main() -> int:
-    for t in [test_holidays_reload, test_suggest, test_morning_inputs, test_us_close_lag, test_research_us_retest, test_sim_broker, test_refused, test_feed_watch, test_feed_frozen, test_first_choice, test_fill_idle, test_emergency_stop, test_indicators, test_rules, test_compare_and_groups, test_regime_autopilot_by_strategy, test_summary, test_stop_hit, test_trail, test_no_trail_without_gain, test_hedge_has_no_stop,
+    for t in [test_holidays_reload, test_suggest, test_morning_inputs, test_us_close_lag, test_research_us_retest, test_official_prev_close, test_sim_broker, test_refused, test_feed_watch, test_feed_frozen, test_first_choice, test_fill_idle, test_emergency_stop, test_indicators, test_rules, test_compare_and_groups, test_regime_autopilot_by_strategy, test_summary, test_stop_hit, test_trail, test_no_trail_without_gain, test_hedge_has_no_stop,
               test_kill_switch_no_double_sell, test_refusals, test_stale_price, test_settlement, test_condor, test_week, test_range_filter, test_both_directions,
               test_kicker_matches_crons, test_fast_signals, test_recorder_merge, test_market_signals, test_packages, test_session_rules, test_live_push, test_no_ceiling_when_trailing, test_autopilot_off_clears, test_match_choice]:
         t()

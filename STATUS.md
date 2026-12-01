@@ -144,7 +144,8 @@ the recorded bid / ask; portfolio of small uncorrelated strategies sharing the d
 
 ### Tue 1 Dec 2026
 - US close: live and back-tests now read the same figure (a session at least two days back; FRED is a day late).
-  Trading machine restart after 15:30 today; research machine pulled at once. Check: the research log shows
+  Trading machine restarted 09:00 (US rule); restart again after 15:30 for the opening-gap fix (NSE close first).
+  Research machine pulled at once. Check: the research log shows
   "ideas left on the old US rule" falling to 0, and the next autopilot day enters when its rule holds.
 
 ### Open items, in order
