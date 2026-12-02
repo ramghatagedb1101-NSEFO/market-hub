@@ -112,21 +112,39 @@ def price_factors(records: list[dict]) -> list[tuple[date, float]]:
     out = []
     for row in records:
         ex = _parse_date(row.get("exDate"))
-        subj = row.get("subject") or ""
-        if ex is None:
-            continue
-        fac = None
-        m = _SPLIT_RE.search(subj)
-        if m and re.search(r"split|sub-?division|consolidat", subj, re.I):
-            a, b = float(m.group(1)), float(m.group(2))
-            if a > 0 and b > 0:
-                fac = b / a
-        else:
-            m = _BONUS_RE.match(subj)
-            if m:
-                new, held = int(m.group(1)), int(m.group(2))
-                if new > 0 and held > 0:
-                    fac = held / (new + held)
-        if fac and fac != 1:
+        fac = row_factor(row)
+        if ex is not None and fac:
             out.append((ex, fac))
     return out
+
+
+def row_factor(row: dict) -> float | None:
+    """The price factor of one split / consolidation / bonus record, whatever its date; None for anything else."""
+    subj = row.get("subject") or ""
+    fac = None
+    m = _SPLIT_RE.search(subj)
+    if m and re.search(r"split|sub-?division|consolidat", subj, re.I):
+        a, b = float(m.group(1)), float(m.group(2))
+        if a > 0 and b > 0:
+            fac = b / a
+    else:
+        m = _BONUS_RE.match(subj)
+        if m:
+            new, held = int(m.group(1)), int(m.group(2))
+            if new > 0 and held > 0:
+                fac = held / (new + held)
+    return fac if fac and fac != 1 else None
+
+
+def undated_factor(records: list[dict], before: float, after: float) -> float | None:
+    """3 Dec 2026: NSE lists some splits and consolidations with no ex-date ("Consolidation Of Equity Shares From Re 1
+    Per Share To Rs 10 Per Share", AvenuesAI, ex-date "-"), so price_factors() never saw them and AvenuesAI's 10-to-1
+    consolidation of 19 Oct 2026 read as a 9-fold rise (and a 10-fold market value). Given the closes either side of an
+    unexplained one-day jump, the factor of an undated record that explains it (within 25%), else None."""
+    for row in records:
+        if _parse_date(row.get("exDate")) is not None:
+            continue
+        fac = row_factor(row)
+        if fac and before and after and abs(before * fac / after - 1) < 0.25:
+            return fac
+    return None

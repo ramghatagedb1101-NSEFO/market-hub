@@ -693,6 +693,7 @@ const NAV = [
                ['sectorsg', 'Sectors', [['sectors', 'Table'], ['heatmap', 'Heatmap']]],
                ['compare', 'Compare measures', [['explore', 'Scatter']]]]],
   ['Market', [['news', "What's new", [['signals', 'Changes'], ['filings', 'Filings'], ['insider', 'Insider trades'], ['spikes', 'Volume spikes'], ['bulk', 'Bulk deals']]],
+              ['moversg', 'Gainers and losers', [['movers', 'Gainers and losers']]],
               ['calendarg', 'Calendar', [['calendar', 'Results']]]]],
   ['F&O', [['fnog', 'Option ideas', [['fnostocks', 'NIFTY 50 stocks']]],
                ['expiryg', 'Expiry meter', [['expiry', 'Expiry meter']]],
@@ -702,7 +703,7 @@ const NAV = [
 ];
 const SETTINGS = ['settings', 'Data and settings', [['health', 'Data health'], ['emails', 'Email alerts'], ['params', 'Measures'], ['tests', 'Studies'], ['registry', 'Investor registry']]];
 const NAV_ICON = { today: 'overview', portfolio: 'portfolio', shortlist: 'shortlist', screens: 'screener', rankings: 'factors', companies: 'library',
-                   sectorsg: 'sectors', compare: 'explore', news: 'signals', calendarg: 'calendar', fnog: 'positions', expiryg: 'expiry', positioning: 'positions', paperg: 'paper', btg: 'factors' };
+                   sectorsg: 'sectors', compare: 'explore', news: 'signals', moversg: 'spikes', calendarg: 'calendar', fnog: 'positions', expiryg: 'expiry', positioning: 'positions', paperg: 'paper', btg: 'factors' };
 const NAV_ITEMS = NAV.flatMap(g => g[1]).concat([SETTINGS]);
 function navItemOf(page){ return NAV_ITEMS.find(it => it[2].some(t => t[0] === page)) || null; }
 const NAV_LAST = {};                                        // last tab opened per item, so the menu returns to it
@@ -761,7 +762,7 @@ function chartTheme(){
 function go(h){ location.hash = h; }
 function openStock(sym){ go('stock/' + encodeURIComponent(sym)); }
 
-const TITLES = { watch:'Watchlist', health:'Data health', emails:'Email alerts', portfolio:'My portfolio', heatmap:'Heatmap', insider:'Insider trades', calendar:'Results calendar', filings:'Filings', spikes:'Volume spikes', positions:'Positions and option prices', fnostocks:'NIFTY 50 stock options', paper:'Paper trades', algo:'Auto trading', strategies:'Strategies', backtests:'Back-tests', overview:'Overview', shortlist:'Shortlist', multibagger:'Early multibaggers', compounders:'Proven compounders', library:'Stock library',
+const TITLES = { watch:'Watchlist', health:'Data health', emails:'Email alerts', portfolio:'My portfolio', heatmap:'Heatmap', insider:'Insider trades', calendar:'Results calendar', filings:'Filings', spikes:'Volume spikes', movers:'Gainers and losers', positions:'Positions and option prices', fnostocks:'NIFTY 50 stock options', paper:'Paper trades', algo:'Auto trading', strategies:'Strategies', backtests:'Back-tests', overview:'Overview', shortlist:'Shortlist', multibagger:'Early multibaggers', compounders:'Proven compounders', library:'Stock library',
                  registry:'Investor registry', bulk:'Bulk deals', params:'Parameters', tests:'Studies', stock:'Stock report',
                  screener:'Build a screen', factors:'Rankings', explore:'Compare measures', sectors:'Sectors', signals:"What's new", expiry:'Expiry meter' };
 // 17 Nov 2026 (owner: "i dont like this scrolling to see the area on the right, show in 2 rows"; "its on multiple pages"):
@@ -788,7 +789,7 @@ function rerender(){
   if ($('tape-sw')) $('tape-sw').style.display = current.page === 'overview' ? 'none' : '';   // Today has its own switch   // the Overview shows the same quotes as tiles
   const f = { overview: pageOverview, shortlist: pageShortlist, multibagger: pageMultibagger, compounders: pageCompounders, library: pageLibrary,
               registry: pageRegistry, bulk: pageBulk, params: pageParams, tests: pageTests, stock: pageStock,
-              screener: pageScreener, factors: pageFactors, explore: pageExplore, sectors: pageSectors, signals: pageSignals, expiry: pageExpiry, portfolio: pagePortfolio, heatmap: pageHeatmap, insider: pageInsider, calendar: pageCalendar, filings: pageFilings, spikes: pageSpikes, positions: pagePositions, fnostocks: pageFnoStocks, paper: pagePaper, algo: pageAlgo, strategies: pageStrategies, backtests: pageBacktests, ideas: pageIdeas,health: pageHealth, emails: pageEmails, watch: () => { $('view').innerHTML = watchPanel().replace('style="margin-top:14px"', ''); } }[current.page] || pageOverview;
+              screener: pageScreener, factors: pageFactors, explore: pageExplore, sectors: pageSectors, signals: pageSignals, expiry: pageExpiry, portfolio: pagePortfolio, heatmap: pageHeatmap, insider: pageInsider, calendar: pageCalendar, filings: pageFilings, spikes: pageSpikes, movers: pageMovers, positions: pagePositions, fnostocks: pageFnoStocks, paper: pagePaper, algo: pageAlgo, strategies: pageStrategies, backtests: pageBacktests, ideas: pageIdeas,health: pageHealth, emails: pageEmails, watch: () => { $('view').innerHTML = watchPanel().replace('style="margin-top:14px"', ''); } }[current.page] || pageOverview;
   if (current.page !== 'stock' && current.page !== 'explore' && current.page !== 'sectors') destroyCharts();
   if (current.page !== 'expiry') stopExpiry();
   f(current.arg);
@@ -1242,6 +1243,52 @@ function pageSpikes(){
     '<div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Volume vs average</th><th>Delivery</th><th>Price change</th><th>Traded</th></tr></thead><tbody>' +
     (rows.map(r => '<tr class="click" onclick="openStock(\'' + esc(r.s) + '\')"><td class="l">' + companyCell(r.s) + '</td><td class="num">' + num(r.x, 1) + '×</td><td class="num">' + num(r.dl, 0) + '%</td><td class="num ' + cls(r.d1) + '">' + pct(r.d1, 2) + '</td><td class="num">₹' + num(r.cr, 1) + ' cr</td></tr>').join('') ||
       '<tr><td colspan="5" class="empty">None today.</td></tr>') + '</tbody></table></div>';
+}
+
+// ---- Gainers and losers (2 Dec 2026, owner: "daily, weekly, monthly, qtrly and yearly gainers and losers, filters for
+// large/mid/small/micro"): every company's change from NSE's closes, by size and sector (insights.json "movers",
+// hub/insights.py). 3 Dec 2026 (owner: "see how other websites show this and try to make a better version"): every
+// period side by side (as Trendlyne), the chosen one leading; the market's breadth and NIFTY's move on top; per company
+// the marks that tell a real move from noise (52-week high / low, heavy volume, thin trading, demerger / rights / price
+// jump) and ★ on your own stocks. Top 25; "See all" lists the whole group. Same groups, periods and marks as the phone.
+let MV_PER = 'd1', MV_SIZE = '', MV_SEC = -1, MV_SIDE = 'up', MV_ALL = false;
+const MV_HINT = { L: 'Top 100 by market value', M: '101st to 250th by market value', S: '251st to 500th by market value', U: 'Below the 500 largest by market value' };
+const MV_COLS = [['d1', 'Day'], ['w1', 'Week'], ['m1', 'Month'], ['m3', 'Quarter'], ['y1', 'Year']];
+function mvSet(k, v){ if (k === 'per') MV_PER = v; else if (k === 'size') MV_SIZE = v; else if (k === 'sec') MV_SEC = Number(v); else if (k === 'side') MV_SIDE = v; MV_ALL = k === 'all'; rerender(); }
+function mvTags(r, since){
+  const t = [];
+  if (r[10] === 1) t.push('52-wk high'); else if (r[10] === -1) t.push('52-wk low');
+  if (MV_PER === 'd1' && r[9] >= 3) t.push('heavy volume');
+  if (r[8] != null && r[8] < 1) t.push('thinly traded');
+  (r[12] || []).filter(e => since && e[0] > since).slice(0, 1).forEach(e => t.push(e[1] + ' ' + bDay(dayOf(e[0]))));
+  return t;
+}
+function pageMovers(){
+  const v = $('view'); if (insWait(v)) return;
+  const M = INS().movers;
+  if (!M || !M.rows) { v.innerHTML = errBlock('Gainers and losers appear after the next morning run.'); return; }
+  const ci = M.cols.indexOf(MV_PER), since = (M.since || {})[MV_PER], mine = mineSet();
+  const all = M.rows.filter(r => (!MV_SIZE || r[1] === MV_SIZE) && (MV_SEC < 0 || r[11] === MV_SEC)), grp = all.filter(r => r[ci] != null), gap = all.length - grp.length;
+  const up = grp.filter(r => r[ci] > 0).length, dn = grp.filter(r => r[ci] < 0).length, nf = (M.nifty || {})[MV_PER];
+  const rows = grp.slice().sort((a, b) => MV_SIDE === 'up' ? b[ci] - a[ci] : a[ci] - b[ci]);
+  const shown = MV_ALL ? rows : rows.slice(0, 25);
+  const btns = (k, cur, list) => '<div class="seg">' + list.map(([x, l]) => '<button class="' + (cur === x ? 'on' : '') + '" onclick="mvSet(\'' + k + '\',\'' + x + '\')">' + l + '</button>').join('') + '</div>';
+  const cell = (r, k) => { const x = r[M.cols.indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === MV_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; };
+  const row = r => { const tg = mvTags(r, since);
+    return '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + companyCell(r[0]).replace('</b>', '</b>' + (mine.has(r[0]) ? ' ★' : '')) +
+      (tg.length ? '<div class="muted" style="font-size:11.5px">' + tg.map(esc).join(' · ') + '</div>' : '') + '</td><td class="num">₹' + num(r[7], 2) + '</td>' +
+      MV_COLS.map(([k]) => cell(r, k)).join('') + '<td class="num">' + (r[8] == null ? '–' : '₹' + num(r[8], r[8] < 10 ? 1 : 0) + ' cr') + '</td></tr>'; };
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + btns('per', MV_PER, MV_COLS) +
+      btns('size', MV_SIZE, [['', 'All'], ['L', 'Large'], ['M', 'Mid'], ['S', 'Small'], ['U', 'Micro']]) +
+      '<select class="field" style="width:auto" onchange="mvSet(\'sec\', this.value)"><option value="-1">All sectors</option>' + (M.sectors || []).map((x, i) => '<option value="' + i + '"' + (MV_SEC === i ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
+      btns('side', MV_SIDE, [['up', 'Gainers'], ['dn', 'Losers']]) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="panel-b"><div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--grid)"><div style="width:' + (up + dn ? 100 * up / (up + dn) : 50) + '%;background:var(--up)"></div><div style="flex:1;background:var(--down)"></div></div>' +
+      '<div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px"><span><b class="up">' + num(up, 0) + ' up</b> · <b class="down">' + num(dn, 0) + ' down</b>' + (MV_SIZE ? ' <span class="muted">· ' + esc(MV_HINT[MV_SIZE]) + '</span>' : '') + '</span>' +
+      (nf != null ? '<span>NIFTY <b class="' + cls(nf) + '">' + pct(nf, 1) + '</b></span>' : '') + '</div></div></div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th>' + MV_COLS.map(([k, l]) => '<th' + (k === MV_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + '<th>Traded a day</th></tr></thead><tbody>' +
+      (shown.map(row).join('') || '<tr><td colspan="8" class="empty">No companies in this group.</td></tr>') + '</tbody></table></div></div>' +
+    (!MV_ALL && rows.length > 25 ? '<div style="margin-top:10px"><button class="btn" onclick="mvSet(\'all\')">See all ' + num(rows.length, 0) + '</button></div>' : '') +
+    '<div class="muted" style="font-size:12px;margin-top:10px">' + (since ? 'Change since close ' + esc(bDay(dayOf(since))) + ' · ' : '') + esc(bClose(M.session)) + ' · traded a day: average of the last 20 sessions' + (gap ? ' · ' + num(gap, 0) + ' without a figure for this period (listed or renamed since)' : '') + '</div>';
 }
 
 // ---- F&O positions and option prices ----
@@ -3427,15 +3474,24 @@ function insStockPanels(sym){
 const ASK_WORDS = [
   [/promoters? (are )?buying|promoter buying/, [['promoter_change_qoq', '>', 0]]], [/funds? (are )?buying|fund buying/, [['mf_schemes_added', '>', 0]]],
   [/debt[- ]free|no debt/, [['debt_to_equity', '<', 0.1]]], [/no pledge|zero pledge/, [['pledge_pct', '<=', 0]]],
-  [/small[- ]?cap/, [['market_value_bucket', '<', 5000]]], [/mid[- ]?cap/, [['market_value_bucket', '>=', 5000], ['market_value_bucket', '<', 20000]]], [/large[- ]?cap/, [['market_value_bucket', '>=', 20000]]],
+  // 2 Dec 2026: sizes by market value rank, as SEBI and NSE's indices group them and as Gainers and losers does (large
+  // the top 100, mid 101-250, small 251-500, micro below); the fixed ₹20,000 / ₹5,000 crore lines put 359 in large
+  [/micro[- ]?cap/, [['market_value_bucket', '<', 'S']]], [/small[- ]?cap/, [['market_value_bucket', '>=', 'S'], ['market_value_bucket', '<', 'M']]],
+  [/mid[- ]?cap/, [['market_value_bucket', '>=', 'M'], ['market_value_bucket', '<', 'L']]], [/large[- ]?cap/, [['market_value_bucket', '>=', 'L']]],
   [/high growth|fast[- ]growing/, [['profit_yoy', '>', 25]]], [/cheap|undervalued|good value/, [['value', '>=', 70]]], [/high quality|quality/, [['quality', '>=', 70]]],
   [/momentum|trending|strong price/, [['momentum', '>=', 70]]], [/multibagger/, [['mb_score', '>=', 4]]], [/near (its |the )?52[- ]week high/, [['from_52w_high', '>', -5]]],
   [/dividend/, [['dividend_yield', '>', 2]]], [/consistent|steady/, [['profit_consistency_8q', '>=', 6]]]
 ];
+// The smallest large / mid / small company's market value (₹ crore): the 100th, 250th and 500th largest in the library.
+function sizeCuts(){
+  const mv = ((S.lib && S.lib.stocks) || []).map(x => val(x, 'market_value_bucket')).filter(x => x > 0).sort((a, b) => b - a);
+  return { L: mv[99] || 0, M: mv[249] || 0, S: mv[499] || 0 };
+}
 function askParse(q){
   q = ' ' + String(q || '').toLowerCase().replace(/[,;]/g, ' ') + ' ';
   const out = [];
-  ASK_WORDS.forEach(([re, cs]) => { if (re.test(q)) cs.forEach(c => out.push({ field: c[0], op: c[1], value: c[2] })); });
+  const cut = sizeCuts();
+  ASK_WORDS.forEach(([re, cs]) => { if (re.test(q)) cs.forEach(c => out.push({ field: c[0], op: c[1], value: typeof c[2] === 'string' ? cut[c[2]] : c[2] })); });
   const opOf = w => /above|over|more than|greater|>|at least|>=|min/.test(w) ? (/at least|>=|min/.test(w) ? '>=' : '>') : (/at most|<=|max/.test(w) ? '<=' : '<');
   const fields = fieldList().map(([k, l]) => [k, l.toLowerCase()]).sort((a, b) => b[1].length - a[1].length);
   const alias = { 'p/e': 'pe', 'pe': 'pe', 'p/b': 'pb', 'roe': 'roe', 'roce': 'roce', 'market cap': 'market_value_bucket', 'mcap': 'market_value_bucket', 'margin': 'net_margin', 'profit growth': 'profit_yoy', 'sales growth': 'rev_yoy', 'revenue growth': 'rev_yoy', 'debt': 'debt_to_equity', 'pledge': 'pledge_pct', 'composite': 'composite', 'score': 'composite' };

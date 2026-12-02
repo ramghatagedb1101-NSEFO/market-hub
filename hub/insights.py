@@ -10,6 +10,7 @@ the morning library run (library.yml step) into ONE file, docs/data/insights.jso
   insider     promoter / director market buys and sells over 180 days, per followed company   BSE insider file (PIT)
   positions   FII, DII, Pro and Client index futures and options positions, last 60 days  NSE participant-wise OI
   spikes      volume 3x its 20-day average with high delivery                             NSE daily price file
+  movers      every company's day / week / month / quarter / year change, and its size group  NSE daily price file + library
   heatmap     750 largest companies: industry, size, day / 1-month / from 52-week high   library + price file
   grades      A+ to F per factor within the company's industry                            library (same factors as the dashboard)
   valuation   P/E against its industry's quartiles and its own stored history             library
@@ -442,6 +443,121 @@ def spikes(prices: dict, universe: set) -> list:
     return out[:40]
 
 
+# Gainers and losers (2 Dec 2026, owner: "daily, weekly, monthly, qtrly and yearly gainers and losers, filters for
+# large/mid/small/micro"). Every library company that traded in the latest session, from NSE's daily price file
+# (split/bonus-adjusted). Periods as the library counts them, so a stock's figure agrees with its own page: day = the
+# previous session, week = 5 sessions, month = 21, quarter = 63, year = the first close on or after the same date a year
+# back. Size by market value rank, as SEBI and NSE's indices group companies: large the top 100, mid 101-250, small
+# 251-500, micro the rest (NIFTY 100 / Midcap 150 / Smallcap 250 / Microcap and below).
+SIZE_RANKS = (("L", 100), ("M", 250), ("S", 500))
+
+
+def size_cuts(stocks: list) -> dict:
+    """{"L": smallest large-cap market value, "M": ..., "S": ...} in rupees crore."""
+    mv = sorted((v for v in (_val(s, "market_value_bucket") for s in stocks) if v), reverse=True)
+    return {g: round(mv[n - 1], 2) for g, n in SIZE_RANKS if len(mv) >= n}
+
+
+def size_of(mv, cuts: dict) -> str | None:
+    if not mv:
+        return None
+    for g, _n in SIZE_RANKS:
+        if g in cuts and mv >= cuts[g]:
+            return g
+    return "U"
+
+
+# A demerger or rights issue drops the share price without a loss to the holder (NSE does not adjust its prices for
+# them): VEDL fell 65% on 30 Apr 2026 when its businesses were demerged. Such rows carry the event, and the page notes
+# it when it falls inside the chosen period, so a demerger is not read as a crash.
+EVENT_WORDS = (("demerger", "demerger"), ("scheme of arrangement", "demerger"), ("rights", "rights issue"))
+
+
+JUMP = 0.5
+
+
+def _events(s: dict, session: str) -> list:
+    out = []
+    for a in s.get("actions") or []:
+        subj, ex = (a.get("subject") or "").lower(), a.get("ex_date") or ""
+        if ex and ex <= session:
+            w = next((label for key, label in EVENT_WORDS if key in subj), None)
+            if w:
+                out.append([ex, w])
+    return out
+
+
+def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | None = None) -> dict:
+    """Rows: [symbol, size, day %, week %, month %, quarter %, year %, close, traded a day (₹ crore, 20-session
+    average), volume vs normal (last session / the 20 before), 52-week mark (1 high, -1 low, 0), sector index, events].
+    3 Dec 2026 (owner: "see how other websites show this and try to make a better version"): the price, traded value,
+    heavy-volume and 52-week marks tell a real move from a thin micro-cap's, and NIFTY's move over the same period sits
+    beside them; Groww, Trendlyne and NSE's own page show none of these together."""
+    session = _session(prices)
+    cuts = size_cuts(stocks)
+    cls = cls or {}
+    sectors = sorted({v[0] for v in cls.values() if v and v[0]})
+    sec_ix = {x: i for i, x in enumerate(sectors)}
+    rows, idle = [], 0
+    from collections import Counter
+    cal = sorted(d for d, n in Counter(str(d)[:10] for v in prices.values() if v for d, _c in v[0]).items() if n >= 100)
+    cal = [d for d in cal if d <= (session or "")]
+    since = {k: cal[-n - 1] for k, n in (("d1", 1), ("w1", 5), ("m1", 21), ("m3", 63)) if len(cal) > n}
+    if session:
+        since["y1"] = (date.fromisoformat(session) - timedelta(days=365)).isoformat()
+    nif = {}
+    if nifty and session in nifty:
+        nd = sorted(nifty)
+        for k, d0 in since.items():
+            base = next((nifty[d] for d in nd if d >= d0), None) if k == "y1" else nifty.get(d0)
+            if base:
+                nif[k] = round((nifty[session] / base - 1) * 100, 2)
+    for s in stocks:
+        sym = s["symbol"]
+        ser, vol, _dl = prices.get(sym) or ([], [], [])
+        if not ser:
+            continue
+        if str(ser[-1][0])[:10] != session:           # did not trade in the latest session: no fresh move to show
+            idle += 1
+            continue
+        closes = [c for _, c in ser]
+        last = closes[-1]
+
+        def ret(n):
+            return round((last / closes[-n - 1] - 1) * 100, 2) if len(closes) > n and closes[-n - 1] else None
+        y1 = None
+        year_ago = ser[-1][0] - timedelta(days=365)
+        if ser[0][0] <= year_ago:
+            base = next((c for d, c in ser if d >= year_ago), None)
+            y1 = round((last / base - 1) * 100, 2) if base else None
+        tv = vx = None
+        if vol and len(vol) == len(closes) and len(vol) >= 2:
+            tv = round(sum(v * c for v, c in zip(vol[-20:], closes[-20:])) / min(20, len(vol)) / 1e7, 2)
+            prior = vol[-21:-1]
+            avg = sum(prior) / len(prior) if prior else 0
+            vx = round(vol[-1] / avg, 1) if avg > 0 else None
+        hl = 0
+        if len(closes) >= 200:
+            yr = closes[-252:]
+            hl = 1 if last >= max(yr) else -1 if last <= min(yr) else 0
+        c_ = cls.get(sym) or []
+        row = [sym, size_of(_val(s, "market_value_bucket"), cuts), ret(1), ret(5), ret(21), ret(63), y1, round(last, 2),
+               tv, vx, hl, sec_ix.get(c_[0], -1) if c_ else -1]
+        ev = _events(s, session)
+        # Safety net: a one-day move of more than 50% with no recorded event (a split NSE's list missed, a relisting)
+        # is noted as a price jump, so it is never read as an ordinary gain or loss.
+        known = [date.fromisoformat(e[0]) for e in ev]
+        for (d0, c0), (d1, c1) in zip(ser, ser[1:]):
+            if c0 and abs(c1 / c0 - 1) > JUMP and not any(abs((d1 - k).days) <= 3 for k in known):
+                ev.append([d1.isoformat(), "price jump"])
+        ev.sort()
+        if ev:
+            row.append(ev)
+        rows.append(row)
+    return {"session": session, "since": since, "nifty": nif, "cuts": cuts, "idle": idle, "sectors": sectors,
+            "cols": ["s", "g", "d1", "w1", "m1", "m3", "y1", "px", "tv", "vx", "hl", "sec", "ev"], "rows": rows}
+
+
 def superstars(lib: dict) -> list:
     by = {}
     for sym, ms in (lib.get("investor_matches") or {}).items():
@@ -636,6 +752,7 @@ def main() -> dict:
     val, pe_hist = step("valuation", lambda: valuation(stocks, industries, today, st.get("pe_hist") or {}), ({}, st.get("pe_hist") or {}))
     heat = step("heatmap", lambda: heatmap(stocks, industries, prices), [])
     spk = step("spikes", lambda: spikes(prices, set(by_sym)), [])
+    mov = step("movers", lambda: movers(stocks, prices, lib.get("cls"), library.load_nifty_series()), {})
     stars = step("superstars", lambda: superstars(lib), [])
     iv = step("iv", iv_history, {})
 
@@ -692,7 +809,7 @@ def main() -> dict:
         "session": _session(prices),
         "risk": risk, "pledge": {k: v for k, v in pledge.items() if v.get("pct", 0) > 0},
         "calendar": cal, "filings": fil, "insider": ins, "positions": pos,
-        "spikes": spk, "heatmap": heat, "grades": grd, "valuation": val, "superstars": stars, "iv": iv,
+        "spikes": spk, "movers": mov, "heatmap": heat, "grades": grd, "valuation": val, "superstars": stars, "iv": iv,
         "factors": {k: v for k, v in fac.items() if v.get("composite") is not None},
         "alerts": alerts, "screens": {k: len(v) for k, v in members.items()},
         "industries": {s: i for s, i in industries.items() if s in by_sym},

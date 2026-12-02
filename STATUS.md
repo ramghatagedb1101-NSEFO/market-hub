@@ -150,6 +150,13 @@ the recorded bid / ask; portfolio of small uncorrelated strategies sharing the d
   allowance stays healthy.
 - Day: strangle +₹255 (target 12:09); evening pick (Gap Down RSI put) stopped 12:16, -₹1,332; day -₹1,077.
 
+### Thu 3 Dec 2026
+- Gainers and losers built (phone Ideas > Movers, dashboard Market > Gainers and losers), with the undated-split and
+  share-count fixes. Waiting for the owner's "release". After release: the next library run (06:15) and insights run
+  must show AvenuesAI near ₹4,250 crore and JSW Dulux near ₹12,760 crore, and the screen must fill with real volumes.
+- Follow-up: a renamed company (LTIMindtree -> LTM) has no year figure until a year under the new symbol; its history
+  under the old symbol is not joined (stock page too).
+
 ### Open items, in order
 0. Fixed 21:15 14 Nov: the machine starts `breeze.yml` as a manual run, whose default was the sign-in test
    (`diag_breeze`), so the 21:00 run downloaded nothing (no loss: the day's allowance was used, 5,140). Default is now

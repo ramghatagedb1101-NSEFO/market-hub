@@ -1042,9 +1042,21 @@ def valuation_basis(q: list[dict]) -> dict:
             "ttm_rev": _sum4([x.get("revenue") for x in q])}
 
 
-def valuation_from_basis(vb: dict, price_last: float | None) -> dict:
+def shares_after(period: str | None, events: list | None) -> float:
+    """3 Dec 2026: the share count comes from the last results filing; a split or consolidation since then changes it
+    (JSW Dulux's 10-to-1 split of 22 Oct 2026 read as a ₹1,276 crore company on a P/E of 3.6, about a tenth of both).
+    Returns what to multiply the filed count by: 1 / factor for each split or bonus with its ex-date after the period."""
+    m = 1.0
+    if period:
+        for ex, f in events or []:
+            if f and str(ex)[:10] > str(period)[:10]:
+                m /= f
+    return m
+
+
+def valuation_from_basis(vb: dict, price_last: float | None, share_mult: float = 1.0) -> dict:
     out = {}
-    shares = vb.get("shares")
+    shares = vb.get("shares") * share_mult if vb.get("shares") else None
     if not price_last or not shares:
         return out
     market_cap = price_last * shares
@@ -1281,7 +1293,8 @@ def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tu
     else:
         values.update(_cells_of(prior_entry, PRICE_KEYS))     # no price file today: keep the last figures
     if b.get("val") and last:
-        values.update(valuation_from_basis(b["val"], last))
+        values.update(valuation_from_basis(b["val"], last, shares_after((b.get("fin") or {}).get("_latest_period"),
+                                                                        ctx.get("factors", {}).get(sym))))
     else:
         values.update(b.get("val_cells") or _cells_of(prior_entry, VAL_KEYS))
     inst = b.get("inst") or {}
@@ -1331,6 +1344,33 @@ def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tu
                 pass
         values.update(cache[sector])
     return values, ca_list
+
+
+JUMP = 0.5          # a one-day move larger than this, left after the split / bonus adjustment, is looked into
+
+
+def date_undated_actions(nse, prices: dict, names: set, state: dict) -> dict:
+    """{symbol: [ex_date, factor]} for one-day jumps of more than 50% that no dated split or bonus explains but an
+    undated one on NSE's list for that company does (corporate_actions.undated_factor). Only those few companies are
+    asked (one NSE request each), and each jump only once: state["jumps_checked"] remembers it either way."""
+    checked = state.setdefault("jumps_checked", {})
+    state.setdefault("undated_factors", {})
+    found = {}
+    for sym in sorted(names):
+        ser = (prices.get(sym) or ([], [], []))[0]
+        for (d0, c0), (d1, c1) in zip(ser, ser[1:]):
+            key = d1.isoformat()
+            if not c0 or abs(c1 / c0 - 1) <= JUMP or key in checked.get(sym, []):
+                continue
+            try:
+                fac = ca.undated_factor(ca.fetch(nse, sym), c0, c1)
+            except Exception:                         # noqa: BLE001 -- asked again next run
+                break
+            checked.setdefault(sym, []).append(key)
+            if fac:
+                found[sym] = [key, fac]
+            break
+    return found
 
 
 def main() -> dict:
@@ -1430,11 +1470,23 @@ def main() -> dict:
         log["feeds"]["corporate_actions"] = {"companies": len(ca_by_sym)}
     except Exception as exc:
         log["feeds"]["corporate_actions"] = {"error": str(exc)[:120] + " (using the last good split/bonus list)"}
+    # 3 Dec 2026: splits / consolidations NSE lists without an ex-date, dated by the price jump they explain (below)
+    for s_, ev in (state.get("undated_factors") or {}).items():
+        have = {e for e, _f in state.setdefault("price_factors", {}).get(s_, [])}
+        state["price_factors"].setdefault(s_, []).extend([e, f] for e, f in ev if e not in have)
     factors = {s: [(date.fromisoformat(e), f) for e, f in ev] for s, ev in (state.get("price_factors") or {}).items()}
     prices = {}
     try:
         log["prices"] = bhav.refresh(today)
         prices = bhav.load(factors, today)
+        found = date_undated_actions(nse, prices, set(names), state)
+        if found:
+            for s_, ev in found.items():
+                state["undated_factors"].setdefault(s_, []).append(ev)
+                state["price_factors"].setdefault(s_, []).append(ev)
+                factors.setdefault(s_, []).append((date.fromisoformat(ev[0]), ev[1]))
+            prices = bhav.load(factors, today)
+        log["prices"]["undated_actions"] = sorted(found)
         latest_px = max((p[0][-1][0] for p in prices.values() if p[0]), default=None)
         log["prices"].update({"companies": sum(1 for s in names if s in prices), "as_of": _iso(latest_px)})
     except Exception as exc:
@@ -1477,7 +1529,7 @@ def main() -> dict:
 
     # 3. Rescore every company from stored figures and today's prices.
     investor_status = {inv["name"]: inv.get("status") for inv in registry_investors if inv.get("name")}
-    ctx.update({"prices": prices, "nifty": load_nifty_series(), "ca_by_sym": ca_by_sym, "sector_map": sector_map,
+    ctx.update({"prices": prices, "factors": factors, "nifty": load_nifty_series(), "ca_by_sym": ca_by_sym, "sector_map": sector_map,
                 "sector_cache": {}, "investor_status": investor_status})
     stocks = []
     for sym in names:

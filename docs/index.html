@@ -1079,11 +1079,70 @@
         <div class="kv"><span>Mkt cap <b>${crore(g.market_value_bucket)}</b></span><span>P/E <b>${g.pe == null ? "–" : f(g.pe, 1) + "×"}</b></span><span>ROE <b>${g.roe == null ? "–" : f(g.roe, 1) + "%"}</b></span><span>12M <b class="${cls(g.ret_12m)}">${g.ret_12m == null ? "–" : pct(g.ret_12m)}</b></span></div>
       </div></div>`;
   }
+  // ---- Gainers and losers (2 Dec 2026, owner): every company's day / week / month / quarter / year change from NSE's
+  // closes, by size and sector (insights.json "movers", hub/insights.py). 3 Dec 2026 (owner: "see how other websites
+  // show this and try to make a better version"): the market's breadth and NIFTY's move for the same period on top, and
+  // per company its price and the marks that tell a real move from noise (52-week high / low, heavy volume, thin
+  // trading, demerger / rights / price jump), ★ on your own stocks. Top 10; "See all" lists the whole group.
+  const MV_PER = [["d1", "Day"], ["w1", "Week"], ["m1", "Month"], ["m3", "Quarter"], ["y1", "Year"]];
+  const MV_SIZE = [["", "All"], ["L", "Large"], ["M", "Mid"], ["S", "Small"], ["U", "Micro"]];
+  const MV_HINT = { L: "Top 100 by market value", M: "101st to 250th by market value", S: "251st to 500th by market value", U: "Below the 500 largest by market value" };
+  const MV = { per: "d1", size: "", sec: -1, side: "up", all: false };
+  function mvSet(k, v){ MV[k] = k === "sec" ? Number(v) : v; if (k !== "all") MV.all = false; drawIdeas(); }
+  function mvMine(){
+    const m = new Set();
+    if (SL) for (const L of Object.values(SL.lists || {})) (L.top || []).concat(L.next || []).forEach(x => m.add(x.symbol));
+    ((WATCH && WATCH.items) || []).forEach(w => m.add(w.symbol));
+    ((PORT && PORT.holdings) || []).forEach(h => m.add(h.s));
+    return m;
+  }
+  function mvTags(r, since){
+    const t = [];
+    if (r[10] === 1) t.push("52-wk high"); else if (r[10] === -1) t.push("52-wk low");
+    if (MV.per === "d1" && r[9] >= 3) t.push("heavy volume");
+    if (r[8] != null && r[8] < 1) t.push("thinly traded");
+    (r[12] || []).filter(e => since && e[0] > since).slice(0, 1).forEach(e => t.push(e[1] + " " + dayTxt(parseDay(e[0]))));
+    return t;
+  }
+  function moversHtml(I){
+    const M = I && I.movers;
+    if (!M || !M.rows) return `<div class="panel"><div class="pb mut">Gainers and losers appear after the next morning run.</div></div>`;
+    const ci = M.cols.indexOf(MV.per), since = (M.since || {})[MV.per], mine = mvMine();
+    const all = M.rows.filter(r => (!MV.size || r[1] === MV.size) && (MV.sec < 0 || r[11] === MV.sec)), grp = all.filter(r => r[ci] != null), gap = all.length - grp.length;
+    const up = grp.filter(r => r[ci] > 0).length, dn = grp.filter(r => r[ci] < 0).length;
+    const rows = grp.slice().sort((a, b) => MV.side === "up" ? b[ci] - a[ci] : a[ci] - b[ci]);
+    const segOf = (k, list) => `<div class="seg">${list.map(([v, l]) => `<button class="${MV[k] === v ? "on" : ""}" onclick="mvSet('${k}','${v}')">${l}</button>`).join("")}</div>`;
+    const nf = (M.nifty || {})[MV.per];
+    const breadth = `<div style="margin:2px 2px 8px"><div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--ln2)">
+        <div style="width:${up + dn ? 100 * up / (up + dn) : 50}%;background:var(--grn)"></div><div style="flex:1;background:var(--red)"></div></div>
+      <div class="mut" style="font-size:11.5px;margin-top:4px;display:flex;justify-content:space-between"><span><b class="up">${f(up)} up</b> · <b class="dn">${f(dn)} down</b></span>${nf != null ? `<span>NIFTY <b class="${cls(nf)}">${pct(nf, 1)}</b></span>` : ""}</div></div>`;
+    const row = r => { const tg = mvTags(r, since);
+      return `<div class="sr" onclick="openStock('${esc(r[0])}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}${mine.has(r[0]) ? ' <span class="tag g">★</span>' : ""}</div>
+      <div class="s2">${esc(nameOf(r[0]))}${tg.length ? " · " + tg.map(esc).join(" · ") : ""}</div></div>
+      <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">₹${f(r[7], 2)}</div></div></div>`; };
+    const shown = MV.all ? rows : rows.slice(0, 10);
+    const secSel = `<select class="sq" style="height:32px;font-size:12px;margin:0 0 10px;width:100%" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+    return segOf("per", MV_PER) + segOf("size", MV_SIZE) + secSel + breadth + segOf("side", [["up", "Gainers"], ["dn", "Losers"]]) +
+      (shown.length ? `<div class="panel"><div class="pb">${shown.map(row).join("")}</div></div>` : `<div class="panel"><div class="pb mut">No companies in this group.</div></div>`) +
+      (!MV.all && rows.length > 10 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
+      `<div class="foot">${MV.size ? esc(MV_HINT[MV.size]) + ". " : ""}${since ? "Change since close " + esc(dayTxt(parseDay(since))) + ". " : ""}${esc(asClose(M.session))}.${gap ? ` ${f(gap)} without a figure for this period (listed or renamed since).` : ""} Not advice.</div>`;
+  }
   async function drawIdeas(){
     const el = $("#mb-body");
+    if (IDEAS_TAB === "movers") {
+      const segM = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Movers"]].map(([k, l]) =>
+        `<button class="${IDEAS_TAB === k ? "on" : ""}" onclick="setIdeasTab('${k}')">${l}</button>`).join("")}</div>`;
+      if (!INSD || !CO_NAMES) {
+        el.innerHTML = segM + `<div class="panel"><div class="pb mut">Loading…</div></div>`;
+        await insGet(); try { await loadNames(); } catch(e){}
+        if (IDEAS_TAB !== "movers") return;
+      }
+      el.innerHTML = segM + moversHtml(INSD);
+      return;
+    }
     if (!SL) return;
     const L = SL.lists, tr = SL.track_record || {}, st = (tr.styles || {});
-    const seg = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"]].map(([k, l]) =>
+    const seg = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Movers"]].map(([k, l]) =>
       `<button class="${IDEAS_TAB === k ? "on" : ""}" onclick="setIdeasTab('${k}')">${l}</button>`).join("")}</div>`;
     const rec = s => s && s.stints ? `${s.avg_excess >= 0 ? "+" : ""}${f(s.avg_excess, 1)} pts` : "–";
     const tiles = `<div class="glance">${tile("COMPOUNDERS", rec(st.compounders), st.compounders ? `${st.compounders.beat_nifty} of ${st.compounders.stints} beat NIFTY` : "", cls(st.compounders && st.compounders.avg_excess))}
@@ -2223,7 +2282,7 @@
   if (SESSION) start(); else { showGate(); ticking = true; liveTick(); setInterval(politeTick, 60000); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   // Handlers used by inline onclick attributes in the Ideas, Today and stock-sheet markup.
-  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
+  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, mvSet, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
                           openSearch, closeSearch, drawSearch, sxToggle, setResMode, refreshSummary });
 })();
 </script>

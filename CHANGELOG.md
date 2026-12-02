@@ -2,6 +2,29 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~02:00 IST: Gainers and losers; splits filed without a date; share counts after a split
+- New screen (owner: "daily, weekly, monthly, qtrly and yearly gainers and losers, filters for large/mid/small/micro";
+  then "see how other websites show this and try to make a better version"). Phone: Ideas > Movers. Dashboard: Market >
+  Gainers and losers. Every company that traded in the latest session, from NSE's closes (`hub/insights.py` `movers`, in
+  the morning insights run): day, week (5 sessions), month (21), quarter (63), year (calendar), the same counts as the
+  stock pages (checked: all 2,596 agree with the library's 1M and 1Y). Size by market value rank, as SEBI and NSE's
+  indices group them: large the top 100, mid 101-250, small 251-500, micro below. Filters for sector too.
+- Better than Groww / Trendlyne / NSE (compared 3 Dec): market breadth (up / down) and NIFTY's move for the same period
+  on top; per company its price and marks that tell a real move from noise: 52-week high / low, heavy volume (3x normal,
+  day view), thinly traded (under ₹1 crore a day), and demerger / rights issue / unexplained price jump inside the
+  period (a demerger is not a crash: VEDL -65% on 30 Apr 2026); ★ on your holdings, watchlist and Shortlist. Top 10 on
+  the phone and 25 on the dashboard, "See all" for the whole group; companies without a figure for a period are counted.
+- The dashboard's plain-words search now uses the same sizes ("small cap" was under ₹5,000 crore, putting 359 companies
+  in large); "micro cap" added.
+- Splits filed without an ex-date: NSE lists some with "-" for the date (AvenuesAI's 10-to-1 consolidation of 19 Oct 2026),
+  so they were never applied: its stock page read +711% over 3 months and a ₹42,516 crore market value (real about
+  ₹4,250). The library run now looks into any one-day move above 50% left after the adjustment (a handful), asks NSE for
+  that company's list once, and dates an undated split / consolidation / bonus that explains it
+  (`corporate_actions.undated_factor`, `library.date_undated_actions`, state `undated_factors`, `jumps_checked`).
+- Share counts after a split: market value and P/E used the last results filing's share count, so a split since then
+  was off by its factor (JSW Dulux after its 22 Oct 10-to-1 split: ₹1,276 crore on a P/E of 3.6, about a tenth of both;
+  12 companies affected on 2 Dec). The count is now scaled for splits after the filing (`library.shares_after`).
+
 ## Tue 1 Dec 2026, ~16:15 IST: research re-tests fixed; they had used up the GitHub allowance
 - The 10:30 change (ideas reading a US close tested again) read the ideas' results files with the plain reader, but
   they are gzip-compressed: every read failed silently, so 0 of 2,452 were re-tested, and the research loop (up to 800
