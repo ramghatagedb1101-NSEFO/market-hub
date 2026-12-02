@@ -42,6 +42,14 @@ def api(s, path):
 if __name__ == "__main__":
     s = shp.session()
     out = {}
+    try:
+        r = s.get("https://www.nseindia.com/api/corporates-financial-results?index=equities&period=Quarterly",
+                  headers={**UA, "Accept": "application/json"}, timeout=40)
+        j = r.json() if r.status_code == 200 else None
+        out["results_list"] = {"status": r.status_code, "len": len(j) if isinstance(j, list) else None,
+                               "first": j[:2] if isinstance(j, list) else str(j)[:300]}
+    except Exception as e:                               # noqa: BLE001
+        out["results_list"] = {"error": str(e)[:150]}
     for back in range(0, 6):
         d = date.today() - timedelta(days=back)
         k = d.strftime("%d%m%Y")
@@ -74,4 +82,5 @@ if __name__ == "__main__":
                            "keys": list(next(iter(rows.values()))[0].keys()) if rows else []}
     except Exception as e:                               # noqa: BLE001
         out["ca_ahead"] = {"error": str(e)[:150]}
-    print(json.dumps(out, indent=1, default=str)[:60000])
+    for k, v in out.items():                             # one line per source, each kept short
+        print(k, json.dumps(v, default=str)[:2500])
