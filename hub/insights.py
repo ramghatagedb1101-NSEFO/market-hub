@@ -494,7 +494,8 @@ def _events(s: dict, session: str) -> list:
 
 def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | None = None) -> dict:
     """Rows: [symbol, size, day %, week %, month %, quarter %, year %, close, traded a day (₹ crore, 20-session
-    average), volume vs normal (last session / the 20 before), 52-week mark (1 high, -1 low, 0), sector index, events].
+    average), volume vs normal (last session / the 20 before), 52-week mark (1 high, -1 low, 0), sector index, events
+    or null, traded in the last session (₹ crore)].
     3 Dec 2026 (owner: "see how other websites show this and try to make a better version"): the price, traded value,
     heavy-volume and 52-week marks tell a real move from a thin micro-cap's, and NIFTY's move over the same period sits
     beside them; Groww, Trendlyne and NSE's own page show none of these together."""
@@ -556,11 +557,12 @@ def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | No
             if c0 and abs(c1 / c0 - 1) > JUMP and not any(abs((d1 - k).days) <= 3 for k in known):
                 ev.append([d1.isoformat(), "price jump"])
         ev.sort()
-        if ev:
-            row.append(ev)
+        # 3 Dec 2026: the last session's traded value (₹ crore) for "Most active", after the events (kept at index 12,
+        # empty as null, so pages built before it read the same row unchanged)
+        row += [ev or None, round(vol[-1] * last / 1e7, 2) if vol and len(vol) == len(closes) else None]
         rows.append(row)
     return {"session": session, "since": since, "nifty": nif, "cuts": cuts, "idle": idle, "sectors": sectors,
-            "cols": ["s", "g", "d1", "w1", "m1", "m3", "y1", "px", "tv", "vx", "hl", "sec", "ev"], "rows": rows}
+            "cols": ["s", "g", "d1", "w1", "m1", "m3", "y1", "px", "tv", "vx", "hl", "sec", "ev", "td"], "rows": rows}
 
 
 
@@ -695,19 +697,23 @@ def ipos(n: Nse, prices: dict, today: date) -> dict:
         t = " ".join(str(r.get(k) or "") for k in ("segment", "series", "securityType")).upper()
         return "sme" if "SME" in t or str(r.get("series") or "").upper() in ("SM", "ST") else "main"
 
+    def debt(r):
+        return any(w in " ".join(str(r.get(k) or "") for k in ("segment", "series", "securityType")).upper()
+                   for w in ("DEBT", "NCD", "BOND", "REIT", "INVIT"))
+
     def band(x):
         return " ".join(str(x or "").replace("Rs.", "₹").split())
     out = {}
     for r in n.json(NSE + "ipo-current-issue") or []:
         sym = (r.get("symbol") or "").strip()
-        if not sym or (sym in out and r.get("category") not in (None, "Total")):
+        if not sym or debt(r) or (sym in out and r.get("category") not in (None, "Total")):
             continue
         out[sym] = {"s": sym, "n": (r.get("companyName") or "").strip(), "seg": seg(r), "st": "open",
                     "o": str(_day(r.get("issueStartDate")) or ""), "c": str(_day(r.get("issueEndDate")) or ""),
                     "band": band(r.get("issuePrice")), "x": _num(r.get("noOfTime"))}
     for r in n.json(NSE + "all-upcoming-issues?category=ipo") or []:
         sym = (r.get("symbol") or "").strip()
-        if sym and sym not in out:
+        if sym and sym not in out and not debt(r):
             out[sym] = {"s": sym, "n": (r.get("companyName") or "").strip(), "seg": seg(r), "st": "upcoming",
                         "o": str(_day(r.get("issueStartDate")) or ""), "c": str(_day(r.get("issueEndDate")) or ""),
                         "band": band(r.get("issuePrice"))}
@@ -717,6 +723,8 @@ def ipos(n: Nse, prices: dict, today: date) -> dict:
         end, listed = _day(r.get("ipoEndDate")), _day(r.get("listingDate"))
         if not sym or sym in out or not end or end < year_ago:
             continue
+        if str(r.get("securityType") or "").strip().upper() not in ("EQUITY", "SME"):
+            continue                                  # bond (DEBT), REIT and InvIT issues are not company IPOs
         row = {"s": sym, "n": (r.get("companyName") or r.get("company") or "").strip(), "seg": seg(r),
                "o": str(_day(r.get("ipoStartDate")) or ""), "c": end.isoformat(), "band": band(r.get("priceRange")),
                "ip": _issue_price(r)}
@@ -775,8 +783,8 @@ def corp_actions(n: Nse, today: date) -> list:
     for sym, recs in rows.items():
         for r in recs:
             ex = _day(r.get("exDate"))
-            if not ex:
-                continue
+            if not ex or str(r.get("series") or "EQ").strip().upper() not in ("EQ", "BE", "BZ", "SM", "ST"):
+                continue                              # government bonds and other non-share lines
             t = " ".join(str(r.get("subject") or "").split())
             k = next((label for w, label in CA_KINDS if w in t.lower()), "other")
             rec = _day(r.get("recDate"))
