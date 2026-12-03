@@ -13,6 +13,9 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
 - Also found: NSE's shareholding list stops in 2018 for Abbott India and Bayer CropScience. A filing over 400 days old
   now gives the share count only; its holdings are never shown as today's.
 - P/E for these companies still needs earnings per share from a source we have; not in this change.
+- Result after the re-read (~17:30 IST): companies with no size group on Gainers and losers 102 -> 53 (Abbott India
+  ₹58,138 cr Mid, Bajaj Holdings ₹1.37 lakh cr Large). The other 53 (Goodyear, Hawkins Cookers, Elantas Beck, Kovai
+  Medical...) have no record in NSE's shareholding list at all; their count would have to come from BSE's.
 
 ## Thu 3 Dec 2026, ~13:00 IST: gainers and losers showed Tue 1 Dec all of Thu 3 Dec
 - Owner asked to check the weekly / monthly gainers and losers. They were a day old (session 1 Dec, not 2 Dec): the
