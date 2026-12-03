@@ -177,7 +177,7 @@ function appApi_(mode, body) {
   if (mode === 'app_verify') return adminVerify(p.code);
   if (mode === 'app_data') return appData_(p.token, p.files);
   if (mode === 'app_logout') return adminLogout(p.token);
-  if (mode === 'app_stock') return appStock_(p.token, p.symbol, p.range);
+  if (mode === 'app_stock') return appStock_(p.token, p.symbol, p.range, p.chart_only);
   if (mode === 'app_summarise') return sessionValid_(p.token) ? summariseStart_(p.symbol) : { error: 'session_expired' };
   if (mode === 'app_watch') return adminWatch(p.token);
   if (mode === 'app_watch_toggle') return adminWatchToggle(p.token, p.symbol);

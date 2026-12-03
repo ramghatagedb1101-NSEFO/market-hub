@@ -83,3 +83,21 @@ def results(sym: str) -> dict | None:
             "eps": pick("EPS", "v1"), "npm": pick("NPM %", "v1"), "opm": pick("OPM %", "v1"),
             "prev_period": (_quarter_end(body.get("col3") or "") or date.min).isoformat(),
             "prev_revenue_cr": pick("Revenue", "v2"), "prev_profit_cr": pick("Net Profit", "v2")}
+
+
+def shares(sym: str) -> float | None:
+    """The company's total share count from BSE's quote page (3 Dec 2026): full market value (Rs crore) / last price.
+    For companies NSE's shareholding list has no record of (Goodyear, Hawkins Cookers...). Two free requests.
+    Checked on Reliance: 1,353 crore shares, the same as its NSE shareholding filing."""
+    code = codes().get(sym)
+    if not code:
+        return None
+    try:
+        mcap = _num(_get(f"{API}/StockTrading/w", params={"flag": "", "quotetype": "EQ", "scripcode": code}).json().get("MktCapFull"))
+        ltp = _num(((_get(f"{API}/getScripHeaderData/w", params={"Debtflag": "", "scripcode": code, "seriesid": ""}).json()
+                     or {}).get("CurrRate") or {}).get("LTP"))
+    except (ValueError, AttributeError):
+        return None
+    if not mcap or not ltp or mcap <= 0 or ltp <= 0:
+        return None
+    return round(mcap * 1e7 / ltp)

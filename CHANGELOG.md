@@ -2,6 +2,19 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~22:00 IST: company page updates itself in market hours; BSE share counts for the last 53 companies
+- Owner: "do 1,2 and 3" (release the live-price fix; company page updating itself; share counts from BSE).
+- Company page, phone and dashboard: every minute in market hours (page open and in view) the headline price and the
+  chosen chart range are fetched again and redrawn in place. The phone leaves the rest of the page alone; the dashboard
+  skips a minute while a box is being typed in or the price-alert form is open, so nothing typed is lost. The relay keeps
+  Kite prices 55 seconds in market hours (was 2 minutes for intraday, 30 for daily) and `app_stock` takes `chart_only`
+  so the refresh does not re-read documents. Dashboard "Live" now shows the time too. Phone cache market-hub-v87.
+  Cost: free; about 2-4 Kite requests a minute per open company page, only while one is open.
+- Share count from BSE (`hub/bse.py` `shares`: full market value / last price, two free requests) for companies with
+  none from the paid source or NSE's shareholding list. Checked: Reliance 1,353 crore shares (same as its NSE filing),
+  Goodyear 2.31 crore, Hawkins Cookers 52.9 lakh, Elantas Beck 79.3 lakh, Abbott India 2.12 crore. `SHARES_VERSION` 2
+  re-reads the 113 companies without a paid count once. METHOD.md updated first (369e1ae).
+
 ## Thu 3 Dec 2026, ~18:00 IST: day and week charts on the phone
 - Owner: "in the charts on the phone, why i am unable to see day and week charts?" The phone's company chart offered only
   1M / 6M / 1Y / 5Y; the relay has served 1D (5-minute) and 5D (15-minute) prices since 11 Oct 2026, but only the

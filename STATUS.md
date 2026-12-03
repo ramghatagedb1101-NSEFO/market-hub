@@ -3,9 +3,11 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
-## Thu 3 Dec 2026: market value from shareholding filings
-- Check after the next library runs: Abbott India / Bajaj Holdings have a market value, Gainers and losers' "no size"
-  count falls from 102 toward 0.
+## Thu 3 Dec 2026: market value from shareholding filings, then BSE
+- Done: "no size" fell 102 -> 53 from NSE's filings. BSE's count (SHARES_VERSION 2) covers the rest: check after the next
+  library run and insights rebuild that "no size" is near 0 (Goodyear, Hawkins Cookers, Elantas Beck, Kovai Medical).
+- Company page refreshes each minute in market hours (phone v87, dashboard): check on Fri 4 Dec 2026 in market hours
+  that the price moves and reads "Live · HH:MM IST", before and after the Kite login.
 
 ## Thu 3 Dec 2026: text check on every publish
 - `hub/text_check.py` runs inside `hub/site_data.push`; read the "text check" warnings on each library / daily run.

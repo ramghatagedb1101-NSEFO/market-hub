@@ -2173,8 +2173,8 @@
       (P.flags || []).some(fl => fl.level === "severe") ? `<span class="tag r">Data check: suspect figure</span>` : "",
       ...(P.actions || []).filter(a => a.upcoming).slice(0, 1).map(a => `<span class="tag">${esc(a.subject)} · ex ${esc(dayTxt(parseDay(a.ex_date)))}</span>`)].filter(Boolean).join("");
     const head = `<div style="margin:2px 2px 10px">
-      <div style="display:flex;align-items:baseline;gap:10px"><span class="big">${last ? "₹" + f(last[4], 2) : "–"}</span>
-        <span class="${cls(chg)}" style="font:600 13px var(--mono)">${chg == null ? "" : pct(chg)}</span><span class="mut" style="font-size:11px">${last ? esc(stockWhen(last[0], (ST.ranges["5Y"] || {}).at)) : ""}</span></div>
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="big" id="st-px">${last ? "₹" + f(last[4], 2) : "–"}</span>
+        <span id="st-chg" class="${cls(chg)}" style="font:600 13px var(--mono)">${chg == null ? "" : pct(chg)}</span><span id="st-when" class="mut" style="font-size:11px">${last ? esc(stockWhen(last[0], (ST.ranges["5Y"] || {}).at)) : ""}</span></div>
       ${ctx.length ? `<div class="mut" style="margin:2px 0 6px">${esc(ctx.join(" · "))}</div>` : ""}
       ${tags ? `<div>${tags}</div>` : ""}
       ${P.testable ? `<div class="mut" style="font-size:11.5px">Passes ${P.met} of ${P.testable} checks · data ${f(P.data_quality_pct, 0)}% complete</div>` : ""}
@@ -2292,6 +2292,28 @@
     if (OPEN.results && !ST.results) loadResults();
     if (ST.funds) fillFunds(); else if (OPEN.funds && P.values) loadFunds();
   }
+  // 3 Dec 2026 (owner): the company page updates itself every minute in market hours: the price line at the top and the
+  // chart, in place (the rest of the page, and anything being typed in the price-alert box, is left alone).
+  async function stRefresh(){
+    if (!ST || !SESSION || document.hidden || !marketOpenIst() || !$("#stock").classList.contains("on")) return;
+    const S = ST;
+    for (const key of [...new Set(["5Y", stKey(ST_RANGE)])]) {
+      try {
+        const x = await relayPost("app_stock", { token: SESSION, symbol: S.symbol, range: key, chart_only: true });
+        if (x && x.chart && !x.chart.error && (x.chart.candles || []).length) S.ranges[key] = x.chart;   // else keep what is shown
+      } catch(e){}
+    }
+    if (ST !== S) return;
+    const daily = (S.ranges["5Y"] || {}).candles || [], last = daily[daily.length - 1], prev = daily[daily.length - 2];
+    if (last && $("#st-px")) {
+      const chg = prev ? (last[4] / prev[4] - 1) * 100 : null;
+      $("#st-px").textContent = "₹" + f(last[4], 2);
+      $("#st-chg").textContent = chg == null ? "" : pct(chg); $("#st-chg").className = cls(chg);
+      $("#st-when").textContent = stockWhen(last[0], S.ranges["5Y"].at);
+    }
+    if (OPEN.chart && $("#st-chart")) drawStockChart(S.ranges[stKey(ST_RANGE)] || {});
+  }
+  setInterval(stRefresh, 60000);
   function drawStockChart(C){
     if (stChart) { try { stChart.remove(); } catch(e){} stChart = null; }
     const el = document.getElementById("st-chart");

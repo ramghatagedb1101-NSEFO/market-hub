@@ -768,7 +768,7 @@ def merge_and_write_multibagger(mb_stocks: list[dict], prior_mb: dict, mb_failur
     return len(merged)
 
 
-SHARES_VERSION = 1   # 3 Dec 2026: shareholding filings also give the total share count (`_total_shares`)
+SHARES_VERSION = 2   # 3 Dec 2026: shareholding filings also give the total share count (`_total_shares`); 2: BSE's when NSE has none
 SHP_VERSION = 3   # 3 (26 Oct 2026): re-read every company's filings after the percent-scale fix in shareholding.py
 VAL_VERSION = 3   # 2 (13 Nov 2026): last-four-quarters profit stored beside EPS, for the P/E check; 3 (16 Nov 2026): ROE and ROCE on
                   # the last four quarters, not the latest x 4; every company re-fetched once each time (~2,600 of the 9,000 a day)
@@ -1265,6 +1265,7 @@ def refresh_shareholding(sym: str, c: dict, ctx: dict) -> None:
                 inst_vals = {"_total_shares": n, "_shares_date": records[0]["date"].isoformat()}
         except Exception:
             pass
+        _bse_shares(sym, c, inst_vals, ctx)
         c["basis"]["inst"] = inst_vals
         src = c["src"].setdefault("shp", {})
         src["quarter"] = None
@@ -1327,6 +1328,23 @@ def refresh_shareholding(sym: str, c: dict, ctx: dict) -> None:
     src["sv"] = SHARES_VERSION
     if records and "_total_shares" in inst_vals:
         inst_vals["_shares_date"] = records[0]["date"].isoformat()
+    _bse_shares(sym, c, inst_vals, ctx)
+
+
+def _bse_shares(sym: str, c: dict, inst_vals: dict, ctx: dict) -> None:
+    """3 Dec 2026: no share count from the paid source or NSE's shareholding list (53 companies: Goodyear, Hawkins
+    Cookers...) -> BSE's (free), so they get a market value and a size group. Dated today: later splits are applied."""
+    if inst_vals.get("_total_shares") or ((c.get("basis") or {}).get("val") or {}).get("shares"):
+        return
+    try:
+        from . import bse
+        n = bse.shares(sym)
+    except Exception:
+        n = None
+    if n:
+        inst_vals.update({"_total_shares": float(n), "_shares_src": "bse",
+                          # dated the day before: the count reflects the last close, so a split from today on is applied
+                          "_shares_date": (ctx["today"] - timedelta(days=1)).isoformat()})
 
 
 def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tuple[dict, list | None]:

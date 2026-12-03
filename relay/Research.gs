@@ -58,7 +58,7 @@ function chartData_(symbol, range) {
   // price as "Live").
   if (!out.error) out.at = Utilities.formatDate(new Date(), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss");
   if (!out.error && out.source !== 'bharatstock') {
-    const ttl = out.source === 'kite' ? (spec.interval === 'day' && !marketHoursIst_() ? 1800 : 120) : 300;
+    const ttl = out.source === 'kite' ? (marketHoursIst_() ? 55 : spec.interval === 'day' ? 1800 : 120) : 300;   // pages refresh each minute in market hours
     try { cache.put(key, JSON.stringify(out), ttl); } catch (e) { /* too large: fine */ }
   }
   return out;

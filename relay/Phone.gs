@@ -12,10 +12,11 @@ const WATCH_MAX = 60;
 const WATCH_KEYS = ['market_value_bucket', 'pe', 'roe', 'net_margin', 'rev_yoy', 'profit_yoy', 'ret_12m',
                     'profit_consistency_8q', 'promoter_holding', 'fii_holding', 'dii_holding', 'pledge_pct'];
 
-function appStock_(token, symbol, range) {
+function appStock_(token, symbol, range, chartOnly) {
   if (!sessionValid_(token)) return { error: 'session_expired' };
   const sym = String(symbol || '').toUpperCase();
   if (!/^[A-Z0-9&_-]{1,20}$/.test(sym)) return { error: 'Not a valid NSE symbol.' };
+  if (chartOnly) return { symbol: sym, chart: chartData_(sym, range || '5Y') };   // the page's minute-by-minute refresh
   const out = { symbol: sym, chart: chartData_(sym, range || '5Y'), docs: docsData_(sym) };
   out.starred = watchList_().some(w => w.s === sym);
   return out;
