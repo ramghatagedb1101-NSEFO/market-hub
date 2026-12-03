@@ -766,6 +766,8 @@ function chartTheme(){
   Chart.defaults.borderColor = cssVar('--grid');
   Chart.defaults.elements.line.borderWidth = 2; Chart.defaults.elements.point.radius = 0; Chart.defaults.elements.point.hoverRadius = 4;
   Chart.defaults.elements.bar.borderRadius = 4;
+  // 3 Dec 2026 (owner: "touch and read"): every chart reads anywhere along it (finger or mouse), not only exactly on the thin line
+  Chart.defaults.interaction.mode = 'index'; Chart.defaults.interaction.intersect = false;
   Chart.defaults.plugins.legend.labels.boxWidth = 14; Chart.defaults.plugins.legend.labels.boxHeight = 2;
   Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: cssVar('--surface'), titleColor: cssVar('--text'), bodyColor: cssVar('--text-2'), borderColor: cssVar('--border'), borderWidth: 1, padding: 10, cornerRadius: 6 });
 }
@@ -4898,7 +4900,7 @@ function drawScatter(){
     if (my != null) { const py = y.getPixelForValue(my); if (py >= a.top && py <= a.bottom) { ctx.beginPath(); ctx.moveTo(a.left, py); ctx.lineTo(a.right, py); ctx.stroke(); } }
     ctx.restore(); } };
   charts.push(new Chart(el, { type: 'bubble', data: { datasets: ds }, plugins: [medians],
-    options: { maintainAspectRatio: false, animation: false,
+    options: { maintainAspectRatio: false, animation: false, interaction: { mode: 'nearest', intersect: true },   // a click opens that bubble's company
       onClick: (e, els) => { if (els.length) { const p = ds[els[0].datasetIndex].data[els[0].index]; openStock(p.sym); } },
       onHover: (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
       plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 7, boxHeight: 7, font: { size: 11 } } },

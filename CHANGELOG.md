@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~23:15 IST: touch a chart to read it
+- Owner: "and touch and read to graphs".
+- Phone company chart: touch or drag sideways to read the price at that point, with its change since the chart's first
+  point ("₹1,041.88 +4.34% · Mon 16 Feb 2026 · since Thu 2 Oct 2025"; 1D shows the time only); a crosshair marks the
+  point; lifting the finger returns to the latest price after 2.5 seconds. Up-and-down swipes still scroll the page.
+  The minute refresh waits while a finger is on the chart.
+- Phone NIFTY chart (Desk): a touch anywhere shows that day and its close; the axis reads "Mar 2026", not raw dates.
+- Dashboard: every chart reads anywhere along it, not only exactly on its thin line (the bubble chart keeps exact hits,
+  since a click there opens that company). The phone's profit charts already read on touch.
+- Tested at 375 px on 1Y, 1D and 5D, and on the NIFTY chart; dashboard charts checked in the preview. Phone cache
+  market-hub-v88.
+
 ## Thu 3 Dec 2026, ~22:45 IST: dates written as people say them, everywhere the check found them
 - Owner: "fix the dates". The text check found 2026-09-30-style dates in sentences in five places; each line that wrote
   them is fixed, and the check now repairs any left over on the way to the phone.

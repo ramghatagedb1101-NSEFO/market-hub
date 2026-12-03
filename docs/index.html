@@ -1990,7 +1990,7 @@
       : `<div class="mut" style="padding:8px 2px">No company matches “${esc(q)}”.</div>`;
   }
 
-  let ST = null, stChart = null, ST_RANGE = "1Y";
+  let ST = null, stChart = null, ST_RANGE = "1Y", stTouching = false;
   // 3 Dec 2026 (owner: "unable to see day and week charts"): 1D / 5D / 1M are their own intraday series from the relay
   // (Kite after the morning login, else daily closes); 6M / 1Y / 5Y are cut from the 5-year daily series.
   const stKey = r => ["1D", "5D", "1M"].includes(r) ? r : "5Y";
@@ -2184,7 +2184,7 @@
     const chartBody = `<div class="seg" style="margin-bottom:6px">${["1D", "5D", "1M", "6M", "1Y", "5Y"].map(r => `<button class="${ST_RANGE === r ? "on" : ""}" onclick="setStRange('${r}')">${r}</button>`).join("")}</div>` +
       (d.error ? `<div class="amb">${esc(d.error)}</div>` : C.error ? `<div class="amb" style="font-weight:600">${esc(C.error)}</div>${C.fix ? `<div style="margin-top:4px"><b>What to do:</b> ${esc(C.fix)}</div>` : ""}`
         : C.loading ? `<div class="mut" style="height:190px">Loading…</div>`
-        : `<div id="st-chart" style="height:190px"></div>` + (C.note && C.interval === "day" && ["1D", "5D", "1M"].includes(ST_RANGE) ? `<div class="note">${/Kite login$/.test(C.note) ? "Daily closes for now. Prices through the day appear after the morning Kite login." : "Daily closes for now: " + esc(String(C.note).replace(/^showing daily (closes|prices); /, ""))}</div>` : "")) +
+        : `<div id="st-read" style="font:600 13px var(--mono);min-height:32px;margin-bottom:2px"></div><div id="st-chart" style="height:190px;touch-action:pan-y"></div>` + (C.note && C.interval === "day" && ["1D", "5D", "1M"].includes(ST_RANGE) ? `<div class="note">${/Kite login$/.test(C.note) ? "Daily closes for now. Prices through the day appear after the morning Kite login." : "Daily closes for now: " + esc(String(C.note).replace(/^showing daily (closes|prices); /, ""))}</div>` : "")) +
       `<div class="note" style="margin-top:4px">Chart: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div>`;
     const retBits = [["1M", "ret_1m"], ["3M", "ret_3m"], ["12M", "ret_12m"]].filter(([, k]) => pv(k) != null).map(([l, k]) => l + " " + pct(pv(k), 1));
     let html = head + sect("chart", "Price", esc(retBits.join(" · ")), chartBody);
@@ -2311,7 +2311,7 @@
       $("#st-chg").textContent = chg == null ? "" : pct(chg); $("#st-chg").className = cls(chg);
       $("#st-when").textContent = stockWhen(last[0], S.ranges["5Y"].at);
     }
-    if (OPEN.chart && $("#st-chart")) drawStockChart(S.ranges[stKey(ST_RANGE)] || {});
+    if (OPEN.chart && $("#st-chart") && !stTouching) drawStockChart(S.ranges[stKey(ST_RANGE)] || {});   // not under a finger
   }
   setInterval(stRefresh, 60000);
   function drawStockChart(C){
@@ -2330,13 +2330,41 @@
     stChart = LightweightCharts.createChart(el, { autoSize: true,
       layout: { background: { type: "solid", color: "transparent" }, textColor: css("--mut"), fontFamily: css("--sans"), attributionLogo: false },
       grid: { vertLines: { visible: false }, horzLines: { color: css("--ln") } },
-      rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: C.interval !== "day" },
+      rightPriceScale: { borderVisible: false }, timeScale: { borderVisible: false, timeVisible: C.interval !== "day", secondsVisible: false },
       handleScroll: false, handleScale: false });
     const up = c[c.length - 1][4] >= c[0][4];
     const line = up ? css("--grn") : css("--red");
-    stChart.addAreaSeries({ lineColor: line, topColor: line + "33", bottomColor: line + "05", lineWidth: 2 })
-      .setData(c.map(r => ({ time: r[0], value: r[4] })));
+    const series = stChart.addAreaSeries({ lineColor: line, topColor: line + "33", bottomColor: line + "05", lineWidth: 2,
+      crosshairMarkerRadius: 5, lastValueVisible: true, priceLineVisible: true });
+    const data = c.map(r => ({ time: r[0], value: r[4] }));
+    series.setData(data);
     stChart.timeScale().fitContent();
+    // 3 Dec 2026 (owner: "touch and read"): touch or drag sideways on the chart to read the price at that point; the line
+    // above shows it, with the change since the chart's first point. Lift the finger and it returns to the latest price.
+    const read = document.getElementById("st-read");
+    const oneDay = C.interval !== "day" && new Date(data[0].time * 1000).getUTCDate() === new Date(data[data.length - 1].time * 1000).getUTCDate();
+    const when = t => typeof t === "number" ? (d => oneDay ? timeTxt(d) : dayTxt(d) + ", " + timeTxt(d))(new Date(t * 1000)) : dayTxt(parseDay(t));
+    const since = when(data[0].time);
+    const show = i => {
+      if (!read) return;
+      const p = data[i], ch = (p.value / data[0].value - 1) * 100;
+      read.innerHTML = `₹${f(p.value, 2)} <span class="${cls(ch)}">${pct(ch)}</span><div class="mut" style="font:400 11px var(--sans)"></div>`;
+      read.querySelector(".mut").textContent = (i === data.length - 1 && !stTouching ? "since " : when(p.time) + " · since ") + since;
+    };
+    show(data.length - 1);
+    const el2 = document.getElementById("st-chart");
+    let back = null;
+    const pick = ev => {
+      const r = el2.getBoundingClientRect(), lg = stChart.timeScale().coordinateToLogical(ev.clientX - r.left);
+      if (lg == null) return;
+      const i = Math.max(0, Math.min(data.length - 1, Math.round(lg)));
+      stTouching = true; clearTimeout(back);
+      try { stChart.setCrosshairPosition(data[i].value, data[i].time, series); } catch(e){}
+      show(i);
+    };
+    const release = () => { clearTimeout(back); back = setTimeout(() => { stTouching = false; try { stChart.clearCrosshairPosition(); } catch(e){} show(data.length - 1); }, 2500); };
+    el2.onpointerdown = pick; el2.onpointermove = ev => { if (ev.pointerType === "mouse" || ev.buttons || ev.pressure) pick(ev); };
+    el2.onpointerup = release; el2.onpointerleave = release; el2.onpointercancel = release;
   }
 
   function renderDesk(){
@@ -2372,8 +2400,11 @@
       type:"line",
       data:{ labels:b.history.map(x => x.d), datasets:[{ data:b.history.map(x => x.c), borderColor:"#6aa6ff",
         backgroundColor:"rgba(106,166,255,.07)", fill:true, pointRadius:0, borderWidth:1.2, tension:.15 }]},
-      options:{ maintainAspectRatio:false, plugins:{legend:{display:false}},
-        scales:{ x:{ticks:{maxTicksLimit:5,color:"#7d8ca3",font:{size:10}},grid:{display:false}},
+      // 3 Dec 2026 (owner: "touch and read"): a touch anywhere on the line shows that day's close
+      options:{ maintainAspectRatio:false, interaction:{ mode:"index", intersect:false },
+        plugins:{ legend:{display:false}, tooltip:{ displayColors:false,
+          callbacks:{ title: it => dayTxt(parseDay(it[0].label)), label: it => "Close " + f(it.parsed.y, 2) } } },
+        scales:{ x:{ticks:{maxTicksLimit:5,color:"#7d8ca3",font:{size:10}, callback(v){ return monYr(this.getLabelForValue(v)); }},grid:{display:false}},
                  y:{ticks:{color:"#7d8ca3",font:{size:10}},grid:{color:"rgba(125,140,163,.12)"}} } }});
   }
 
