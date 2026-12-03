@@ -339,7 +339,8 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         if short:
             watch.append(f"Short record: profit figures for only {v('profit_years_10y'):.0f} of the last 10 years")
         if (v("pledge_pct") or 0) > 0:
-            watch.append(f"Promoters have pledged {v('pledge_pct'):.1f}% of their shares")
+            p = v("pledge_pct")
+            watch.append("Promoters have pledged " + ("under 0.1%" if p < 0.1 else f"{p:.1f}%") + " of their shares")
         worst = v("profit_worst_fall_10y")
         if worst is not None and worst < -50:
             score -= 6
