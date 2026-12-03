@@ -53,8 +53,12 @@ function chartData_(symbol, range) {
     }
   }
   // BharatStock's raw figures must not be stored (licence): a chart from it is never cached (audit, 13 Oct 2026).
+  // 3 Dec 2026: when the prices were read, so a page can say "Live · 11:42 IST" truthfully; daily bars carry today's live
+  // price in market hours, so they are kept 2 minutes then (they were kept 30, and the phone showed a 30-minute-old
+  // price as "Live").
+  if (!out.error) out.at = Utilities.formatDate(new Date(), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss");
   if (!out.error && out.source !== 'bharatstock') {
-    const ttl = out.source === 'kite' ? (spec.interval === 'day' ? 1800 : 120) : 300;
+    const ttl = out.source === 'kite' ? (spec.interval === 'day' && !marketHoursIst_() ? 1800 : 120) : 300;
     try { cache.put(key, JSON.stringify(out), ttl); } catch (e) { /* too large: fine */ }
   }
   return out;

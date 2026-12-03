@@ -11,6 +11,10 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
 - Also fixed: opening another company while 1M (now also 1D / 5D) was picked left its chart blank; a range now shows
   "Loading…" while it loads, and a failed load is tried again on the next tap. Tested at 375 px before and after the login.
 - `docs/sw.js` cache market-hub-v85.
+- Found answering "will it show live pricing": in market hours the company page's price came from daily prices the relay
+  kept for 30 minutes, yet was labelled "Live" with the phone's own clock. `relay/Research.gs` now keeps them 2 minutes
+  in market hours and stamps the time it read them (`at`); the phone shows "Live · HH:MM IST" from that stamp
+  (cache market-hub-v86).
 
 ## Thu 3 Dec 2026, ~17:00 IST: market value for companies the paid source gives no share count for
 - Found checking Gainers and losers: 102 companies sat in no size group (Abbott India, Bajaj Holdings, Bayer CropScience,
