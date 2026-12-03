@@ -2,6 +2,20 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~22:45 IST: dates written as people say them, everywhere the check found them
+- Owner: "fix the dates". The text check found 2026-09-30-style dates in sentences in five places; each line that wrote
+  them is fixed, and the check now repairs any left over on the way to the phone.
+- Company pages ("Data checks"): "BharatStock's latest quarter is Jun 2026, NSE's is Sep 2026" (`hub/nse_results.py`
+  `period_why`; the 200 lines already saved are rewritten on the next library run); data notes "Results for the
+  quarter to Sep 2026 are filed at NSE..." and "Latest results on file are for the quarter to Sep 2026"
+  (`hub/data_health.py`).
+- Research engine lines (`rg/earnings.py` earnings window "Tue 27 Oct 2026 to Tue 10 Nov 2026"; `rg/strategy.py`
+  diagnostic note). Autopilot line from the trading machine (fixed in code earlier today; machine updated tonight).
+- `hub/text_check.py` repairs a raw date in a sentence ("Wed 30 Sep 2026", ranges "... to ...") and reports it; the
+  library file and its compact copy (which the dashboard and phone read) now pass the same check (they did not).
+  Sector / industry name lists (`cls`) are labels and no longer reported as "the same line twice".
+- Checked on every live file (24 site files, the library, its state, research logs): nothing left to look at.
+
 ## Thu 3 Dec 2026, ~22:00 IST: company page updates itself in market hours; BSE share counts for the last 53 companies
 - Owner: "do 1,2 and 3" (release the live-price fix; company page updating itself; share counts from BSE).
 - Company page, phone and dashboard: every minute in market hours (page open and in view) the headline price and the

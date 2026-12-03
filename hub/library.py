@@ -1365,6 +1365,8 @@ def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tu
     values.update(b.get("fin") or {})
     values.update({k: v for k, v in (b.get("ann") or {}).items() if not k.startswith("_")})
     chk = c.get("check") or {}
+    if chk.get("status") == "period_differs" and chk.get("bs_period") and chk.get("period"):
+        chk["why"] = nse_results.period_why(chk)     # 3 Dec 2026: lines saved before read "2026-06-30"
     nse_newer = chk.get("status") == "period_differs" and (chk.get("period") or "") > (chk.get("bs_period") or "")
     if chk.get("status") == "mismatch" or nse_newer:
         # The company's own NSE filing wins over BharatStock when they disagree, and when BharatStock has
@@ -1783,6 +1785,11 @@ def main() -> dict:
         # re-alert every batch. See hub/alerts.py.
         "alerted": alerted,
     }
+    # 3 Dec 2026: the library (and its compact copy, which the dashboard and phone read) passes the same text check
+    # as every site file: raw dates and signed zeros repaired, other slips reported on the run
+    from . import text_check
+    payload, repairs, problems = text_check.clean(payload, "library.json")
+    text_check.report("library.json", repairs, problems)
     publish(payload, sha)
     try:      # the admin dashboard's compact copy; library.json above is the record
         library_compact.publish(PRIVATE_REPO, "library_compact.json", payload, _private_headers())

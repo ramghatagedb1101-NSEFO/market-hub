@@ -228,16 +228,25 @@ def collides(window, start, end) -> bool:
     return window["lo"] <= end and window["hi"] >= start
 
 
+def _d(x) -> str:
+    """'2026-10-27' (or a date) -> 'Tue 27 Oct 2026' (3 Dec 2026: lines read 2026-10-27..2026-11-10)."""
+    try:
+        d = x if hasattr(x, "strftime") else date.fromisoformat(str(x)[:10])
+        return f"{d:%a} {d.day} {d:%b %Y}"
+    except (TypeError, ValueError):
+        return str(x)
+
+
 def describe(window) -> str:
     """One-line human form for diagnostics and report cards."""
     if not window:
         return "no earnings data"
     st = window.get("status")
     if st == "confirmed":
-        return f"{window['date']} (confirmed, filed with NSE)"
+        return f"{_d(window['date'])} (confirmed, filed with NSE)"
     if st == "estimated":
-        return (f"{window['lo']}..{window['hi']} (estimated from "
-                f"{window['anchor']}, ±{window['buffer_td']} sessions)")
+        return (f"{_d(window['lo'])} to {_d(window['hi'])} (estimated from "
+                f"{_d(window['anchor'])}, ±{window['buffer_td']} sessions)")
     return f"unverified — {window.get('reason', 'no usable filing history')}"
 
 

@@ -5,6 +5,8 @@ dashboard shows them. Complements the NSE cross-check (hub/nse_results.py), whic
 """
 from datetime import date
 
+from .nse_results import month_txt     # "Sep 2026", not 2026-09-30 (3 Dec 2026)
+
 
 def flags(values: dict, check: dict | None, val_basis: dict | None, fin_period, today: date) -> list[dict]:
     """[{"level": "severe" | "info", "text": ...}]. Severe = the figure is probably wrong."""
@@ -33,11 +35,11 @@ def flags(values: dict, check: dict | None, val_basis: dict | None, fin_period, 
                       f"(NSE filing) - market value and P/E may be off (recent split or bonus?)")
     st = (check or {}).get("status")
     if st == "period_differs" and (check.get("period") or "") > (check.get("bs_period") or ""):
-        add("info", f"Results for the quarter to {check['period']} are filed at NSE but not yet loaded from BharatStock")
+        add("info", f"Results for the quarter to {month_txt(check['period'])} are filed at NSE but not yet loaded from BharatStock")
     try:
         age = (today - date.fromisoformat(str(fin_period)[:10])).days
         if age > 200:
-            add("info", f"Latest results on file are for the quarter to {str(fin_period)[:10]}")
+            add("info", f"Latest results on file are for the quarter to {month_txt(fin_period)}")
     except (TypeError, ValueError):
         pass
     return out

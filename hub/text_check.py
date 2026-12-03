@@ -5,9 +5,11 @@ corrected." Each reason line was written with its own number format and nothing 
 "0.0% pledged", "within -0% of its 52-week high" and the same fact said twice reached the phone one at a time.
 
 hub/site_data.push runs every changed file through clean() on its way to the private repo:
-  - repaired on the way (no human needed): a signed zero ("-0%", "+0.0%", "-0 pts") becomes "0%";
+  - repaired on the way (no human needed): a signed zero ("-0%", "+0.0%", "-0 pts") becomes "0%"; a date written
+    2026-09-30 inside a sentence becomes "Wed 30 Sep 2026" (and "2026-10-27..2026-11-10" "... to ..."), reported so
+    the line that wrote it gets fixed too;
   - reported as a GitHub warning on the run (and returned): missing values printed as words (nan, None, null,
-    undefined), "+-", dates written as 2026-09-30 inside a sentence, and the same line twice in one list.
+    undefined), "+-", and the same line twice in one list.
 Text copied from a company's own filing (NSE announcement text) is left alone: it is theirs, not ours.
 
 `python -m hub.text_check FILE...` checks files by hand (used in audits: every row, not the top few).
@@ -17,18 +19,35 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import date
 
 # keys whose strings are the source's own words (NSE announcement text), not ours
 SOURCE_TEXT = {"x"}
 # keys whose strings are machine values (ids, dates, contract names), never shown as a sentence
+# keys holding lists of labels, not sentences ("cls": sector / industry / sub-industry, where two levels can share a name)
+LABELS = {"cls"}
 MACHINE = {"id", "as", "t", "date", "as_of", "generated", "updated", "period", "contract", "i", "n", "doc_type", "cat"}
 
 SIGNED_ZERO = re.compile(r"(?<![\d.])[-+−]0(?:\.0+)?(?=\s?(?:%|pts?\b|x\b|×))")
 WARN = [
     (re.compile(r"\b(?:nan|NaN|None|null|undefined)\b"), "a missing value printed as a word"),
     (re.compile(r"\+-|-\+"), "two signs"),
-    (re.compile(r"(?<!\w)\d{4}-\d{2}-\d{2}(?!\w)"), "a date written as yyyy-mm-dd in a sentence"),
 ]
+ISO_DATE = re.compile(r"(?<![\w-])(\d{4})-(\d{2})-(\d{2})(?![\w-])")
+ISO_RANGE = re.compile(r"(?<![\w-])(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})(?![\w-])")
+
+
+def _day(m) -> str:
+    try:
+        d = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        return f"{d:%a} {d.day} {d:%b %Y}"
+    except ValueError:
+        return m.group(0)
+
+
+def fix_dates(s: str) -> str:
+    """'2026-09-30' -> 'Wed 30 Sep 2026' inside a sentence (3 Dec 2026)."""
+    return ISO_DATE.sub(_day, ISO_RANGE.sub(r"\1 to \2", s))
 
 
 def _sentence(s: str) -> bool:
@@ -40,6 +59,8 @@ def clean(obj, where: str = ""):
     repairs, problems = [], []
 
     def fix(o, key, path):
+        if key in LABELS:
+            return o
         if isinstance(o, dict):
             return {k: fix(v, k, f"{path}.{k}") for k, v in o.items()}
         if isinstance(o, list):
@@ -56,6 +77,10 @@ def clean(obj, where: str = ""):
         new = SIGNED_ZERO.sub("0", o)
         if new != o:
             repairs.append((path, o, "signed zero"))
+        dated = fix_dates(new)
+        if dated != new:
+            repairs.append((path, new, "date written as yyyy-mm-dd"))
+            new = dated
         for pat, what in WARN:
             if pat.search(new):
                 problems.append((path, new, what))

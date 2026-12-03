@@ -41,6 +41,19 @@ RECHECK_ALL_FROM = 6     # a company last checked below this version is re-check
 BANK_VERSION = 1         # 3 Dec 2026: banks' gross / net bad loans (% of loans) read from their own filing
 
 
+def month_txt(iso) -> str:
+    """'2026-06-30' -> 'Jun 2026': quarter ends as people say them (3 Dec 2026: the phone showed 2026-06-30)."""
+    try:
+        return datetime.strptime(str(iso)[:10], "%Y-%m-%d").strftime("%b %Y")
+    except (TypeError, ValueError):
+        return str(iso or "")
+
+
+def period_why(c: dict) -> str:
+    """The line for a company whose paid-source quarter differs from the exchange filing's."""
+    return f"BharatStock's latest quarter is {month_txt(c.get('bs_period'))}, "            f"{'BSE' if c.get('source') == 'bse' else 'NSE'}'s is {month_txt(c.get('period'))}"
+
+
 def _day(s):
     try:
         return datetime.strptime(str(s).strip()[:11], "%d-%b-%Y").date()
@@ -243,7 +256,7 @@ def verify(s, sym: str, bs: dict) -> dict:
         out.update(status="nse_only", method="nse", why="BharatStock has no results for this company; figures from its NSE filing")
         return out
     if out["bs_period"] != out["period"]:
-        out.update(status="period_differs", why=f"BharatStock's latest quarter is {out['bs_period']}, NSE's is {out['period']}")
+        out.update(status="period_differs", why=period_why(out))
         return out
     growth_ok = (out["nse_rev_yoy"] is not None and out["bs_rev_yoy"] is not None) or \
                 (out["nse_profit_yoy"] is not None and out["bs_profit_yoy"] is not None)
@@ -290,7 +303,7 @@ def verify_bse(sym: str, bs: dict) -> dict:
         out.update(status="bse_only", method="bse", why="BharatStock has no results for this company; figures from its BSE results")
         return out
     if out["bs_period"] != out["period"]:
-        out.update(status="period_differs", why=f"BharatStock's latest quarter is {out['bs_period']}, BSE's is {out['period']}")
+        out.update(status="period_differs", why=period_why(out))
         return out
     if margin is None or out["bs_margin"] is None:
         out.update(status="unavailable", why="the company had no revenue this quarter" if not rev else "no margin to compare")

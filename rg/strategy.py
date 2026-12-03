@@ -863,7 +863,7 @@ def _cap_diagnostic_rows(picks, open_counts, open_keys, today=None):
               f"decide whether to keep MAX_PER_SECTOR={config.MAX_PER_SECTOR} "
               f"(see rg/config.py CAP_DIAGNOSTIC_UNTIL) rather than extending the measurement")
         return [{"status": "DIAGNOSTIC_EXPIRED",
-                 "detail": f"Diagnostic window ended {cap_until}. Decide whether to keep "
+                 "detail": f"Diagnostic window ended {cap_until:%a} {cap_until.day} {cap_until:%b %Y}. Decide whether to keep "
                            f"MAX_PER_SECTOR={config.MAX_PER_SECTOR} (rg/config.py) instead of "
                            f"extending RG_CAP_DIAGNOSTIC_UNTIL to keep measuring it."}]
     return cap_suppressed(picks, config.CAP_DIAGNOSTIC_TOP_N, open_counts=open_counts, open_keys=open_keys)
