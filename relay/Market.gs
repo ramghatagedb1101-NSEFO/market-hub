@@ -54,7 +54,8 @@ function marketSnapshot_() {
       Utilities.sleep(1100);                    // Kite: 1 quote request a second
     }
     // The watchlist rides along (move alerts, star-time prices, phone watchlist): no separate Kite calls for it.
-    const watch = watchList_().map(w => w.s), wtok = watchTokens_(watch, now.date);
+    // 3 Dec 2026: and so do the companies with a price alert waiting (PriceAlerts.gs).
+    const watch = Array.from(new Set(watchList_().map(w => w.s).concat(priceAlertSyms_()))), wtok = watchTokens_(watch, now.date);
     // Kite accepts its numeric instrument token in place of EXCHANGE:SYMBOL (probe, 13 Oct 2026); tokens are about a
     // third as long. Indices and the watchlist go first; then today's options for every expiring index, nearest strike
     // first, taken in turn per index, until the URL budget is used -- so even a double or triple expiry day is one

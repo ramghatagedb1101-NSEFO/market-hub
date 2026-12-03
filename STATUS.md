@@ -3,6 +3,12 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Thu 3 Dec 2026: market screens and price alerts released
+- Phone Ideas > Market (8 lists), dashboard Market / Sectors > Indices / Calendar tabs; price alerts by email from any
+  company page (relay `PriceAlerts.gs`). Data from the 08:05 insights run.
+- Check: 3 Dec after 08:05: insights has `td` (Most active filled); CCAVENUE about ₹4,250 cr, JSWDULUX about ₹12,760 cr.
+- To do: NSE member files for Chemicals, Capital Markets, Total Market indices (names not found).
+
 ## Sun 22 Nov 2026: trading program on SIMULATED orders (IBKR switched off API orders for India accounts)
 - IBKR's notice (owner, 22 Nov 2026): API trading for IBKR India accounts disabled while it reviews SEBI's framework for
   retail API trading; no return date. Every order from the program had been refused since ~18-20 Nov (error 201; paper

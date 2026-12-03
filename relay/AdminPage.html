@@ -690,11 +690,12 @@ const NAV = [
              ['screens', 'Screens', [['multibagger', 'Early multibaggers'], ['compounders', 'Proven compounders'], ['screener', 'Build a screen']]],
              ['rankings', 'Rankings', [['factors', 'Factor rankings']]]]],
   ['Explore', [['companies', 'Companies', [['library', 'All companies']]],
-               ['sectorsg', 'Sectors', [['sectors', 'Table'], ['heatmap', 'Heatmap']]],
+               ['sectorsg', 'Sectors', [['sectors', 'Table'], ['indices', 'Indices'], ['heatmap', 'Heatmap']]],
                ['compare', 'Compare measures', [['explore', 'Scatter']]]]],
   ['Market', [['news', "What's new", [['signals', 'Changes'], ['filings', 'Filings'], ['insider', 'Insider trades'], ['spikes', 'Volume spikes'], ['bulk', 'Bulk deals']]],
-              ['moversg', 'Gainers and losers', [['movers', 'Gainers and losers']]],
-              ['calendarg', 'Calendar', [['calendar', 'Results']]]]],
+              ['moversg', 'Gainers and losers', [['movers', 'Gainers and losers'], ['highs', '52-week highs and lows'], ['active', 'Most active'], ['circuits', 'Circuits']]],
+              ['ipog', 'IPOs', [['ipos', 'IPOs']]],
+              ['calendarg', 'Calendar', [['calendar', 'Results'], ['season', 'Results season'], ['actions', 'Corporate actions']]]]],
   ['F&O', [['fnog', 'Option ideas', [['fnostocks', 'NIFTY 50 stocks']]],
                ['expiryg', 'Expiry meter', [['expiry', 'Expiry meter']]],
                ['positioning', 'Positioning', [['positions', 'Futures and option prices']]],
@@ -703,7 +704,7 @@ const NAV = [
 ];
 const SETTINGS = ['settings', 'Data and settings', [['health', 'Data health'], ['emails', 'Email alerts'], ['params', 'Measures'], ['tests', 'Studies'], ['registry', 'Investor registry']]];
 const NAV_ICON = { today: 'overview', portfolio: 'portfolio', shortlist: 'shortlist', screens: 'screener', rankings: 'factors', companies: 'library',
-                   sectorsg: 'sectors', compare: 'explore', news: 'signals', moversg: 'spikes', calendarg: 'calendar', fnog: 'positions', expiryg: 'expiry', positioning: 'positions', paperg: 'paper', btg: 'factors' };
+                   sectorsg: 'sectors', compare: 'explore', news: 'signals', moversg: 'spikes', ipog: 'calendar', calendarg: 'calendar', fnog: 'positions', expiryg: 'expiry', positioning: 'positions', paperg: 'paper', btg: 'factors' };
 const NAV_ITEMS = NAV.flatMap(g => g[1]).concat([SETTINGS]);
 function navItemOf(page){ return NAV_ITEMS.find(it => it[2].some(t => t[0] === page)) || null; }
 const NAV_LAST = {};                                        // last tab opened per item, so the menu returns to it
@@ -762,7 +763,7 @@ function chartTheme(){
 function go(h){ location.hash = h; }
 function openStock(sym){ go('stock/' + encodeURIComponent(sym)); }
 
-const TITLES = { watch:'Watchlist', health:'Data health', emails:'Email alerts', portfolio:'My portfolio', heatmap:'Heatmap', insider:'Insider trades', calendar:'Results calendar', filings:'Filings', spikes:'Volume spikes', movers:'Gainers and losers', positions:'Positions and option prices', fnostocks:'NIFTY 50 stock options', paper:'Paper trades', algo:'Auto trading', strategies:'Strategies', backtests:'Back-tests', overview:'Overview', shortlist:'Shortlist', multibagger:'Early multibaggers', compounders:'Proven compounders', library:'Stock library',
+const TITLES = { watch:'Watchlist', health:'Data health', emails:'Email alerts', portfolio:'My portfolio', heatmap:'Heatmap', insider:'Insider trades', calendar:'Results calendar', filings:'Filings', spikes:'Volume spikes', movers:'Gainers and losers', highs:'52-week highs and lows', active:'Most active', circuits:'Upper and lower circuits', indices:'Index performance', ipos:'IPOs', season:'Results season', actions:'Corporate actions', positions:'Positions and option prices', fnostocks:'NIFTY 50 stock options', paper:'Paper trades', algo:'Auto trading', strategies:'Strategies', backtests:'Back-tests', overview:'Overview', shortlist:'Shortlist', multibagger:'Early multibaggers', compounders:'Proven compounders', library:'Stock library',
                  registry:'Investor registry', bulk:'Bulk deals', params:'Parameters', tests:'Studies', stock:'Stock report',
                  screener:'Build a screen', factors:'Rankings', explore:'Compare measures', sectors:'Sectors', signals:"What's new", expiry:'Expiry meter' };
 // 17 Nov 2026 (owner: "i dont like this scrolling to see the area on the right, show in 2 rows"; "its on multiple pages"):
@@ -789,7 +790,7 @@ function rerender(){
   if ($('tape-sw')) $('tape-sw').style.display = current.page === 'overview' ? 'none' : '';   // Today has its own switch   // the Overview shows the same quotes as tiles
   const f = { overview: pageOverview, shortlist: pageShortlist, multibagger: pageMultibagger, compounders: pageCompounders, library: pageLibrary,
               registry: pageRegistry, bulk: pageBulk, params: pageParams, tests: pageTests, stock: pageStock,
-              screener: pageScreener, factors: pageFactors, explore: pageExplore, sectors: pageSectors, signals: pageSignals, expiry: pageExpiry, portfolio: pagePortfolio, heatmap: pageHeatmap, insider: pageInsider, calendar: pageCalendar, filings: pageFilings, spikes: pageSpikes, movers: pageMovers, positions: pagePositions, fnostocks: pageFnoStocks, paper: pagePaper, algo: pageAlgo, strategies: pageStrategies, backtests: pageBacktests, ideas: pageIdeas,health: pageHealth, emails: pageEmails, watch: () => { $('view').innerHTML = watchPanel().replace('style="margin-top:14px"', ''); } }[current.page] || pageOverview;
+              screener: pageScreener, factors: pageFactors, explore: pageExplore, sectors: pageSectors, signals: pageSignals, expiry: pageExpiry, portfolio: pagePortfolio, heatmap: pageHeatmap, insider: pageInsider, calendar: pageCalendar, filings: pageFilings, spikes: pageSpikes, movers: pageMovers, highs: pageHighs, active: pageActive, circuits: pageCircuits, indices: pageIndices, ipos: pageIpos, season: pageSeason, actions: pageActions, positions: pagePositions, fnostocks: pageFnoStocks, paper: pagePaper, algo: pageAlgo, strategies: pageStrategies, backtests: pageBacktests, ideas: pageIdeas,health: pageHealth, emails: pageEmails, watch: () => { $('view').innerHTML = watchPanel().replace('style="margin-top:14px"', ''); } }[current.page] || pageOverview;
   if (current.page !== 'stock' && current.page !== 'explore' && current.page !== 'sectors') destroyCharts();
   if (current.page !== 'expiry') stopExpiry();
   f(current.arg);
@@ -1010,7 +1011,7 @@ function pageHealth(){
   if (S.mbErr) html = errBlock('Multi-bagger data: ' + S.mbErr) + html;
   v.innerHTML = html;
 }
-function pageEmails(){ $('view').innerHTML = alertsPanel(); }
+function pageEmails(){ $('view').innerHTML = alertsPanel() + priceAlertsPanel(); }
 // Market brief (15 Oct 2026, owner: "overview on admin panel and brief on mobile needs to be same"): the phone's
 // Brief tab, drawn from the same files (brief, context, stocks) and the same live quotes, with the same labels.
 // Only its box is redrawn on each 10-second quote, so the open written brief and the page scroll stay put.
@@ -1289,6 +1290,199 @@ function pageMovers(){
       (shown.map(row).join('') || '<tr><td colspan="8" class="empty">No companies in this group.</td></tr>') + '</tbody></table></div></div>' +
     (!MV_ALL && rows.length > 25 ? '<div style="margin-top:10px"><button class="btn" onclick="mvSet(\'all\')">See all ' + num(rows.length, 0) + '</button></div>' : '') +
     '<div class="muted" style="font-size:12px;margin-top:10px">' + (since ? 'Change since close ' + esc(bDay(dayOf(since))) + ' · ' : '') + esc(bClose(M.session)) + ' · traded a day: average of the last 20 sessions' + (gap ? ' · ' + num(gap, 0) + ' without a figure for this period (listed or renamed since)' : '') + '</div>';
+}
+
+// ---- Market screens (3 Dec 2026, owner's pick "1 to 7" from the "what every market app has that we don't" list) ----
+// From the morning insights file (hub/insights.py): 52-week highs and lows and most active (the Gainers and losers rows),
+// circuits (NSE's price-band hitters), indices with their companies, IPOs, corporate actions and the results season.
+// The phone shows the same lists under Ideas → Market.
+const MK_SIZE_SEG = [['', 'All'], ['L', 'Large'], ['M', 'Mid'], ['S', 'Small'], ['U', 'Micro']];
+let MK_SIZE = '', MK_HL = 1, MK_ALL = false, CIR_SIDE = 'up', IX_GRP = 'sector', IX_PER = 'd1', IX_OPEN = '', IPO_V = 'live', IPO_SEG = 'main', CA_K = 'all', CA_MINE = false, RS_SIZE = '';
+function mkSet(k, v){ ({ size: () => MK_SIZE = v, hl: () => MK_HL = Number(v), cir: () => CIR_SIDE = v, ixg: () => { IX_GRP = v; IX_OPEN = ''; }, ixp: () => IX_PER = v,
+  ixo: () => IX_OPEN = IX_OPEN === v ? '' : v, ipo: () => IPO_V = v, ipos: () => IPO_SEG = v, ca: () => CA_K = v, cam: () => CA_MINE = v === '1', rs: () => RS_SIZE = v })[k]();
+  MK_ALL = k === 'all'; rerender(); }
+function mkBtns(k, cur, list){ return '<div class="seg">' + list.map(([x, l]) => '<button class="' + (String(cur) === String(x) ? 'on' : '') + '" onclick="mkSet(\'' + k + '\',\'' + x + '\')">' + l + '</button>').join('') + '</div>'; }
+function mkMore(n, cap){ return !MK_ALL && n > cap ? '<div style="margin-top:10px"><button class="btn" onclick="mkSet(\'all\')">See all ' + num(n, 0) + '</button></div>' : ''; }
+function mkStar(sym, mine){ return companyCell(sym).replace('</b>', '</b>' + (mine.has(sym) ? ' ★' : '')); }
+function mkCr(x){ return x == null ? '–' : '₹' + num(x, x < 10 ? 1 : 0) + ' cr'; }
+function mkFoot(t){ return '<div class="muted" style="font-size:12px;margin-top:10px">' + t + '</div>'; }
+
+// 52-week highs and lows: companies closing at their highest (lowest) close of the last 52 weeks in the last session.
+function pageHighs(){
+  const v = $('view'); if (insWait(v)) return;
+  const M = INS().movers; if (!M || !M.rows) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
+  const mine = mineSet(), rows = M.rows.filter(r => r[10] === MK_HL && (!MK_SIZE || r[1] === MK_SIZE)).sort((a, b) => MK_HL > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0));
+  const hi = M.rows.filter(r => r[10] === 1).length, lo = M.rows.filter(r => r[10] === -1).length, shown = MK_ALL ? rows : rows.slice(0, 50);
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('hl', MK_HL, [[1, '52-week highs · ' + num(hi, 0)], [-1, '52-week lows · ' + num(lo, 0)]]) + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Year</th><th>Volume vs normal</th><th>Traded a day</th></tr></thead><tbody>' +
+    (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[7], 2) + '</td><td class="num ' + cls(r[2]) + '">' + pct(r[2], 1) + '</td><td class="num ' + cls(r[6]) + '">' + pct(r[6], 1) + '</td><td class="num">' + (r[9] == null ? '–' : num(r[9], 1) + '×') + '</td><td class="num">' + mkCr(r[8]) + '</td></tr>').join('') ||
+      '<tr><td colspan="6" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
+    mkFoot('Closed at the highest (lowest) close of the last 52 weeks · ' + esc(bClose(M.session)));
+}
+
+// Most active: the last session's traded value.
+function pageActive(){
+  const v = $('view'); if (insWait(v)) return;
+  const M = INS().movers; if (!M || !M.rows) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
+  const mine = mineSet(), td = M.cols.indexOf('td');
+  if (td < 0) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
+  const rows = M.rows.filter(r => r[td] != null && (!MK_SIZE || r[1] === MK_SIZE)).sort((a, b) => b[td] - a[td]), shown = MK_ALL ? rows : rows.slice(0, 50);
+  v.innerHTML = '<div class="toolbar">' + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Traded</th><th>Volume vs normal</th></tr></thead><tbody>' +
+    (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[7], 2) + '</td><td class="num ' + cls(r[2]) + '">' + pct(r[2], 1) + '</td><td class="num" style="font-weight:700">' + mkCr(r[td]) + '</td><td class="num">' + (r[9] == null ? '–' : num(r[9], 1) + '×') + '</td></tr>').join('') ||
+      '<tr><td colspan="5" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
+    mkFoot('Value traded on NSE in the last session · ' + esc(bClose(M.session)));
+}
+
+// Circuits: NSE's list of companies that hit their price band (upper or lower) in the last session.
+function pageCircuits(){
+  const v = $('view'); if (insWait(v)) return;
+  const I = INS(), C = I.circuits, M = I.movers || {};
+  if (!C || !C.up) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
+  const mine = mineSet(), size = {}; (M.rows || []).forEach(r => size[r[0]] = r[1]);
+  const rows = (C[CIR_SIDE] || []).filter(r => !MK_SIZE || size[r[0]] === MK_SIZE).sort((a, b) => b[5] - a[5] || (CIR_SIDE === 'up' ? (b[3] || 0) - (a[3] || 0) : (a[3] || 0) - (b[3] || 0)));
+  const shown = MK_ALL ? rows : rows.slice(0, 50);
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('cir', CIR_SIDE, [['up', 'Upper circuit · ' + num((C.up || []).length, 0)], ['down', 'Lower circuit · ' + num((C.down || []).length, 0)]]) + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Limit</th><th class="l">At the close</th></tr></thead><tbody>' +
+    (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[2], 2) + '</td><td class="num ' + cls(r[3]) + '">' + pct(r[3], 1) + '</td><td class="num">' + (r[4] ? num(r[4], 0) + '%' : '–') + '</td><td class="l">' + (r[5] ? '<b>Locked at the limit</b>' : '<span class="muted">Touched, then moved off</span>') + '</td></tr>').join('') ||
+      '<tr><td colspan="5" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
+    mkFoot('NSE\'s price-band list for the last session, read ' + esc(bSnap(String(C.at || '').replace(' ', 'T') + '+05:30').replace(/^As of /, '')) + ' · limit: the most the price may move in a day');
+}
+
+// Indices: broad market and sector indices, day to year, with each index's companies.
+function pageIndices(){
+  const v = $('view'); if (insWait(v)) return;
+  const I = INS(), X = I.indices, M = I.movers || {};
+  if (!X || !X.rows) { v.innerHTML = errBlock('Index performance appears after the next morning run.'); return; }
+  const ci = X.cols.indexOf(IX_PER), rows = X.rows.filter(r => r[1] === IX_GRP), mine = mineSet();
+  const mv = {}; (M.rows || []).forEach(r => mv[r[0]] = r);
+  const cell = (r, k) => { const x = r[X.cols.indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === IX_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; };
+  const members = name => { const syms = (X.members || {})[name] || [], mi = (M.cols || []).indexOf(IX_PER);
+    const list = syms.map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi]));
+    if (!list.length) return '<tr><td colspan="9" class="empty">NSE does not publish this index\'s companies.</td></tr>';
+    const up = list.filter(r => r[mi] > 0).length, dn = list.filter(r => r[mi] < 0).length;
+    return '<tr><td colspan="9" class="l" style="background:var(--panel2)"><span class="muted" style="font-size:12px">' + num(list.length, 0) + ' companies · <b class="up">' + up + ' up</b> · <b class="down">' + dn + ' down</b></span></td></tr>' +
+      list.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')" style="background:var(--panel2)"><td class="l" style="padding-left:24px">' + mkStar(r[0], mine) + '</td><td class="num">' + (r[7] == null ? '–' : '₹' + num(r[7], 2)) + '</td>' +
+        MV_COLS.map(([k]) => { const x = r[(M.cols || []).indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === IX_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; }).join('') + '<td></td></tr>').join(''); };
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('ixg', IX_GRP, [['sector', 'Sectors'], ['broad', 'Broad market'], ['other', 'Other indices']]) + mkBtns('ixp', IX_PER, MV_COLS) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Index</th><th>Level</th>' + MV_COLS.map(([k, l]) => '<th' + (k === IX_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + '<th>P/E</th></tr></thead><tbody>' +
+    rows.map(r => { const open = IX_OPEN === r[0], has = !!(X.members || {})[r[0]];
+      return '<tr class="click" onclick="mkSet(\'ixo\',' + esc(JSON.stringify(r[0])).replace(/"/g, '&quot;') + ')"><td class="l"><b>' + esc(r[0]) + '</b>' + (has ? ' <span class="muted" style="font-size:11.5px">' + (open ? '▾ companies' : '▸ companies') + '</span>' : '') + '</td><td class="num">' + num(r[2], 2) + '</td>' +
+        MV_COLS.map(([k]) => cell(r, k)).join('') + '<td class="num">' + (r[8] == null ? '–' : num(r[8], 1)) + '</td></tr>' + (open ? members(r[0]) : ''); }).join('') +
+    '</tbody></table></div></div>' + mkFoot('Change since close ' + ((M.since || {})[IX_PER] ? esc(bDay(dayOf(M.since[IX_PER]))) : '–') + ' · ' + esc(bClose(X.session)) + ' · NSE index closes · tap an index for its companies');
+}
+
+// IPOs: open, coming and just closed issues; listed in the last 12 months with issue price, first-day close and now.
+function ipoDays(r){ return r.o && r.c ? bDay(dayOf(r.o)) + ' – ' + bDay(dayOf(r.c)) : '–'; }
+function pageIpos(){
+  const v = $('view'); if (insWait(v)) return;
+  const P = INS().ipos;
+  if (!P || !P.rows) { v.innerHTML = errBlock('IPOs appear after the next morning run.'); return; }
+  const all = P.rows.filter(r => r.seg === IPO_SEG), live = all.filter(r => r.st !== 'listed'), listed = all.filter(r => r.st === 'listed');
+  const st = { open: '<b class="up">Open</b>', upcoming: 'Coming', closed: '<span class="muted">Closed · listing soon</span>' };
+  const vs = (x, ip) => x == null || !ip ? '' : ' <span class="' + cls(x / ip - 1) + '" style="font-size:12px">' + pct((x / ip - 1) * 100, 0) + '</span>';
+  const shown = MK_ALL ? listed : listed.slice(0, 40);
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('ipo', IPO_V, [['live', 'Open and coming · ' + live.length], ['listed', 'Listed in the last year · ' + listed.length]]) + mkBtns('ipos', IPO_SEG, [['main', 'Main board'], ['sme', 'Small companies (SME)']]) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t">' +
+    (IPO_V === 'live'
+      ? '<thead><tr><th class="l">Company</th><th class="l">Status</th><th class="l">Bidding</th><th class="l">Price band</th><th>Subscribed</th></tr></thead><tbody>' +
+        (live.map(r => '<tr><td class="l"><b>' + esc(r.n || r.s) + '</b><div class="muted" style="font-size:11.5px">' + esc(r.s) + '</div></td><td class="l">' + st[r.st] + '</td><td class="l">' + esc(ipoDays(r)) + '</td><td class="l">' + esc(r.band || '–') + '</td><td class="num">' + (r.x != null ? num(r.x, 1) + '×' : '–') + '</td></tr>').join('') ||
+          '<tr><td colspan="5" class="empty">No issues open or announced.</td></tr>')
+      : '<thead><tr><th class="l">Company</th><th class="l">Listed</th><th>Issue price</th><th>First-day close</th><th>Now</th></tr></thead><tbody>' +
+        (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r.s) + '\')"><td class="l"><b>' + esc(r.n || r.s) + '</b><div class="muted" style="font-size:11.5px">' + esc(r.s) + '</div></td><td class="l">' + esc(bDay(dayOf(r.l))) + '</td><td class="num">' + (r.ip ? '₹' + num(r.ip, 0) : '–') + '</td>' +
+          '<td class="num">' + (r.fc ? '₹' + num(r.fc, 2) + vs(r.fc, r.ip) : '–') + '</td><td class="num">' + (r.px ? '₹' + num(r.px, 2) + vs(r.px, r.ip) : '–') + '</td></tr>').join('') ||
+          '<tr><td colspan="5" class="empty">None listed in the last year.</td></tr>')) +
+    '</tbody></table></div></div>' + (IPO_V === 'listed' ? mkMore(listed.length, 40) : '') +
+    mkFoot(IPO_V === 'live' ? 'NSE\'s issue lists · subscribed: times the shares on offer that were bid for' : 'Issue price: the top of the price band where NSE prints no final price · % against the issue price · NSE closes');
+}
+
+// Corporate actions: every company's dividends, splits, bonuses, rights and buybacks by ex-date.
+function pageActions(){
+  const v = $('view'); if (insWait(v)) return;
+  const A = INS().corp_actions;
+  if (!A) { v.innerHTML = errBlock('Corporate actions appear after the next morning run.'); return; }
+  const mine = mineSet(), today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const want = { all: () => true, dividend: k => k === 'dividend', shares: k => ['split', 'bonus', 'consolidation'].includes(k), other: k => !['dividend', 'split', 'bonus', 'consolidation'].includes(k) }[CA_K];
+  const rows = A.filter(r => want(r.k) && (!CA_MINE || mine.has(r.s)));
+  const ahead = rows.filter(r => r.ex >= today), past = rows.filter(r => r.ex < today).reverse();
+  const group = list => { const days = []; list.forEach(r => { const g = days[days.length - 1]; if (g && g.d === r.ex) g.rows.push(r); else days.push({ d: r.ex, rows: [r] }); }); return days; };
+  const body = list => group(list).map(g => '<tr class="grp"><td class="l" colspan="3">' + esc(bDay(dayOf(g.d))) + ' <span class="faint" style="font-weight:400">· ' + g.rows.length + '</span></td></tr>' +
+    g.rows.map(r => '<tr class="click" onclick="openStock(\'' + esc(r.s) + '\')"><td class="l">' + mkStar(r.s, mine) + '</td><td class="l wrap">' + esc(r.t) + '</td><td class="l">' + (r.rec ? esc(bDay(dayOf(r.rec))) : '–') + '</td></tr>').join('')).join('');
+  v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('ca', CA_K, [['all', 'All'], ['dividend', 'Dividends'], ['shares', 'Splits and bonuses'], ['other', 'Rights, buybacks, other']]) + mkBtns('cam', CA_MINE ? '1' : '', [['', 'All companies'], ['1', 'Yours']]) + '</div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th class="l">Action</th><th class="l">Record date</th></tr></thead><tbody>' +
+    (body(ahead) || '<tr><td colspan="3" class="empty">Nothing coming in the next 60 days.</td></tr>') +
+    (past.length ? '<tr class="grp"><td class="l muted" colspan="3">Last 10 days</td></tr>' + body(past) : '') + '</tbody></table></div></div>' +
+    mkFoot('By ex-date: buy before it to get the dividend or new shares · NSE\'s corporate actions list');
+}
+
+// Results season: how the latest quarter's results are going so far, by size and sector, and who is still to report.
+function qLabel(q){ const d = dayOf(q); return d ? MON3[d.getMonth()] + ' ' + d.getFullYear() + ' quarter' : q; }
+function pageSeason(){
+  const v = $('view'); if (insWait(v)) return;
+  const R = INS().results_season, M = INS().movers || {};
+  if (!R || !R.rows) { v.innerHTML = errBlock('The results season appears after the next morning run.'); return; }
+  const mine = mineSet(), rows = R.rows.filter(r => !RS_SIZE || r[1] === RS_SIZE), due = (R.due || []).filter(r => !RS_SIZE || r[1] === RS_SIZE);
+  const stat = list => { const p = list.filter(r => r[2] != null), q = list.filter(r => r[3] != null), med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+    return { n: list.length, pn: p.length, pu: p.filter(r => r[2] > 0).length, qn: q.length, qu: q.filter(r => r[3] > 0).length, pm: med(p.map(r => r[2])), qm: med(q.map(r => r[3])) }; };
+  const S0 = stat(rows), share = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+  const line = (label, s, extra) => '<tr><td class="l">' + label + '</td><td class="num">' + num(s.n, 0) + (extra != null ? ' <span class="muted" style="font-size:12px">of ' + num(extra, 0) + '</span>' : '') + '</td><td class="num"><b>' + share(s.pu, s.pn) + '</b></td><td class="num ' + cls(s.pm) + '">' + pct(s.pm, 0) + '</td><td class="num"><b>' + share(s.qu, s.qn) + '</b></td><td class="num ' + cls(s.qm) + '">' + pct(s.qm, 0) + '</td></tr>';
+  const sizes = [['L', 'Large'], ['M', 'Mid'], ['S', 'Small'], ['U', 'Micro']].map(([k, l]) => { const a = R.rows.filter(r => r[1] === k); return line(l, stat(a), a.length + R.due.filter(r => r[1] === k).length); }).join('');
+  const secs = (M.sectors || []).map((x, i) => [x, stat(rows.filter(r => r[4] === i))]).filter(x => x[1].pn >= 5).sort((a, b) => b[1].pu / b[1].pn - a[1].pu / a[1].pn);
+  const best = rows.filter(r => r[2] != null).sort((a, b) => b[2] - a[2]), top = (list) => list.slice(0, 10).map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num ' + cls(r[2]) + '">' + pct(r[2], 0) + '</td><td class="num ' + cls(r[3]) + '">' + pct(r[3], 0) + '</td></tr>').join('');
+  const head6 = '<thead><tr><th class="l"></th><th>Reported</th><th>Profit up</th><th>Typical profit growth</th><th>Revenue up</th><th>Typical revenue growth</th></tr></thead>';
+  v.innerHTML = '<div class="toolbar">' + mkBtns('rs', RS_SIZE, MK_SIZE_SEG) + '</div>' +
+    '<div class="grid g4" style="margin-top:12px">' +
+      '<div class="panel kpi"><div class="k">Reported so far</div><div class="v">' + num(S0.n, 0) + '</div><div class="s">' + esc(qLabel(R.q)) + ' · ' + num(due.length, 0) + ' still due</div></div>' +
+      '<div class="panel kpi"><div class="k">Profit up on a year ago</div><div class="v">' + share(S0.pu, S0.pn) + '</div><div class="s">' + num(S0.pu, 0) + ' of ' + num(S0.pn, 0) + ' with figures</div></div>' +
+      '<div class="panel kpi"><div class="k">Revenue up on a year ago</div><div class="v">' + share(S0.qu, S0.qn) + '</div><div class="s">' + num(S0.qu, 0) + ' of ' + num(S0.qn, 0) + '</div></div>' +
+      '<div class="panel kpi"><div class="k">Typical profit growth</div><div class="v ' + cls(S0.pm) + '">' + pct(S0.pm, 0) + '</div><div class="s">the middle company</div></div></div>' +
+    (RS_SIZE ? '' : '<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>By size</h3></div><div class="tbl-wrap"><table class="t">' + head6 + '<tbody>' + sizes + '</tbody></table></div></div>') +
+    '<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>By sector</h3><span class="muted" style="font-size:12px">sectors with 5 or more reported</span></div><div class="tbl-wrap"><table class="t">' + head6 + '<tbody>' +
+      (secs.map(([x, s]) => line(esc(x), s)).join('') || '<tr><td colspan="6" class="empty">Too few reported yet.</td></tr>') + '</tbody></table></div></div>' +
+    '<div class="grid g2" style="margin-top:12px">' +
+      '<div class="panel"><div class="panel-h"><h3>Fastest profit growth</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Profit</th><th>Revenue</th></tr></thead><tbody>' + top(best) + '</tbody></table></div></div>' +
+      '<div class="panel"><div class="panel-h"><h3>Biggest profit falls</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Profit</th><th>Revenue</th></tr></thead><tbody>' + top(best.slice().reverse()) + '</tbody></table></div></div></div>' +
+    '<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>Still to report · ' + num(due.length, 0) + '</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th class="l">Board meeting</th></tr></thead><tbody>' +
+      ((MK_ALL ? due : due.slice(0, 20)).map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="l">' + (r[2] ? esc(bDay(dayOf(r[2]))) : '<span class="muted">not announced</span>') + '</td></tr>').join('') ||
+        '<tr><td colspan="2" class="empty">Everyone has reported.</td></tr>') + '</tbody></table></div></div>' + mkMore(due.length, 20) +
+    mkFoot('Growth: the quarter against the same quarter a year ago · typical: the middle company · from each company\'s filed results');
+}
+
+// Price alerts (relay PriceAlerts.gs): set on the company page, all listed under Data and settings → Email alerts.
+function loadPriceAlerts(){ call('adminPriceAlerts', token).then(d => { S.palerts = d; if (['emails', 'stock'].includes(current.page)) rerender(); }).catch(e => { S.palerts = { error: e.message }; rerender(); }); }
+function paText(a){ return a.k === 'above' ? 'Above ₹' + num(a.v, 2) : a.k === 'below' ? 'Below ₹' + num(a.v, 2) : 'Moves ' + num(a.v, 1) + '% in a day'; }
+function paRow(a, withSym){
+  return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--border-subtle)">' + (withSym ? '<b class="click" onclick="openStock(\'' + esc(a.s) + '\')" style="width:110px">' + esc(a.s) + '</b>' : '') +
+    '<span style="flex:1">' + paText(a) + (a.hit ? ' <span class="chip">Reached ' + esc(bDay(dayOf(a.hit.d))) + ' ' + esc(a.hit.hm || '') + ' at ₹' + num(a.hit.px, 2) + '</span>' : a.k === 'move' && a.last ? ' <span class="muted" style="font-size:12px">last sent ' + esc(bDay(dayOf(a.last))) + '</span>' : '') +
+    (a.price && !a.hit ? ' <span class="muted" style="font-size:12px">· now ₹' + num(a.price, 2) + '</span>' : '') + '</span>' +
+    '<button class="btn sm" style="color:var(--down)" onclick="paRemove(\'' + esc(a.id) + '\', this)">Remove</button></div>';
+}
+function paRemove(id, b){ if (!confirm('Remove this alert?')) return; b.disabled = true; b.textContent = 'Removing…';
+  call('adminPriceAlertRemove', token, id).then(r => { if (r && r.error) { b.textContent = 'Failed'; return; } loadPriceAlerts(); }).catch(() => { b.textContent = 'Failed'; }); }
+function paAdd(sym){
+  const k = $('pa-k').value, val = $('pa-v').value, b = $('pa-b'), msg = $('pa-msg');
+  b.disabled = true; b.textContent = 'Setting…'; msg.textContent = '';
+  call('adminPriceAlertAdd', token, sym, k, val).then(r => { b.disabled = false; b.textContent = 'Set alert';
+    if (r && r.error) { msg.innerHTML = '<span style="color:var(--down)">' + esc(r.error) + '</span>'; return; }
+    msg.textContent = 'Set. You get an email when it happens.'; $('pa-v').value = ''; loadPriceAlerts(); })
+    .catch(e => { b.disabled = false; b.textContent = 'Set alert'; msg.innerHTML = '<span style="color:var(--down)">' + esc(e.message) + '</span>'; });
+}
+let PA_OPEN = '';
+function paOpen(sym){ PA_OPEN = PA_OPEN === sym ? '' : sym; rerender(); }
+function priceAlertBox(sym){
+  const mine = ((S.palerts || {}).items || []).filter(a => a.s === sym);
+  return '<div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Price alert</h3><span class="muted" style="font-size:12px">by email, checked every 5 minutes in market hours</span></div><div class="panel-b">' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="field" id="pa-k" style="width:auto"><option value="above">Price goes above ₹</option><option value="below">Price goes below ₹</option><option value="move">Moves in a day by %</option></select>' +
+    '<input class="field" id="pa-v" type="number" step="any" min="0" inputmode="decimal" style="width:120px" placeholder="Amount"><button class="btn primary" id="pa-b" onclick="paAdd(\'' + esc(sym) + '\')">Set alert</button><span id="pa-msg" class="muted" style="font-size:12.5px"></span></div>' +
+    mine.map(a => paRow(a, false)).join('') + '</div></div>';
+}
+function priceAlertsPanel(){
+  const P = S.palerts, head = '<div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Price alerts</h3><span class="muted" style="font-size:12px">set them on any company page</span></div><div class="panel-b">';
+  if (!P || P.loading) { if (!P) loadPriceAlerts(); return head + '<div class="skel"></div></div></div>'; }
+  if (P.error) return head + '<div class="notice">' + esc(P.error) + '</div></div></div>';
+  const items = P.items || [], waiting = items.filter(a => !a.hit), done = items.filter(a => a.hit);
+  return head + (!items.length ? '<div class="empty">No price alerts yet.</div>' : waiting.map(a => paRow(a, true)).join('') +
+    (done.length ? '<div class="muted" style="font-size:12px;margin-top:12px">Reached</div>' + done.map(a => paRow(a, true)).join('') : '')) + '</div></div>';
 }
 
 // ---- F&O positions and option prices ----
@@ -3992,7 +4186,7 @@ function pageStock(sym){
   let html = '<button class="back" onclick="history.length > 1 ? history.back() : go(\'overview\')">← Back</button>' +
     '<div class="rep-head"><div><h1 class="rep-title">' + esc(name || sym) + '</h1><div class="rep-meta"><span class="chip num">NSE: ' + esc(sym) + '</span>' +
     (sectorOf(sym) ? '<span class="chip">' + esc(sectorOf(sym)) + '</span>' : '') + (s && s.latest_period ? '<span class="chip">Results to ' + esc(fmtDate(((s.check || {}).status === 'period_differs' && (s.check.period || '') > s.latest_period) ? s.check.period : s.latest_period)) + '</span>' : '') + badges.join('') + '</div></div>' +
-    '<div class="price"><div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px"><button class="btn sm" onclick="paperFrom(\'' + esc(sym) + '\')">Paper trade</button><button class="btn sm" onclick="toggleStar(\'' + esc(sym) + '\')">' + (isStarred(sym) ? '★ Starred' : '☆ Star') + '</button></div>' + (last ? '<div class="p">₹' + num(last[1], 2) + '</div><div class="c ' + cls(chg) + '">' + pct(chg, 2) + ' <span class="muted" style="font-weight:400">· ' + (marketHoursIst() && String(last[0]).slice(0, 10) === new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) ? 'Live' : 'Close · ' + esc(bDay(dayOf(last[0])))) + '</span></div>'
+    '<div class="price"><div style="display:flex;gap:6px;justify-content:flex-end;margin-bottom:8px"><button class="btn sm" onclick="paperFrom(\'' + esc(sym) + '\')">Paper trade</button><button class="btn sm" onclick="toggleStar(\'' + esc(sym) + '\')">' + (isStarred(sym) ? '★ Starred' : '☆ Star') + '</button><button class="btn sm" onclick="paOpen(\'' + esc(sym) + '\')">🔔 Price alert</button></div>' + (last ? '<div class="p">₹' + num(last[1], 2) + '</div><div class="c ' + cls(chg) + '">' + pct(chg, 2) + ' <span class="muted" style="font-weight:400">· ' + (marketHoursIst() && String(last[0]).slice(0, 10) === new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10) ? 'Live' : 'Close · ' + esc(bDay(dayOf(last[0])))) + '</span></div>'
                             : D5.loading ? '<div class="skel" style="width:140px;height:26px"></div>' : '') + '</div></div>';
 
   html += '<div class="stats">' + [
@@ -4001,6 +4195,8 @@ function pageStock(sym){
     ['52W range', hi52 ? '₹' + num(lo52, 0) + '–' + num(hi52, 0) : (val(s,'from_52w_high') != null ? pct(val(s,'from_52w_high')) + ' from high' : '–')],
     ['Dividend yield', val(s,'dividend_yield') == null ? '–' : num(val(s,'dividend_yield'), 2) + '%']
   ].map(([k, x]) => '<div><div class="k">' + k + '</div><div class="v">' + x + '</div></div>').join('') + '</div>';
+  if (!S.palerts) { S.palerts = { loading: true }; loadPriceAlerts(); }
+  if (PA_OPEN === sym || ((S.palerts || {}).items || []).some(a => a.s === sym)) html += priceAlertBox(sym).replace('margin-top:14px', 'margin-bottom:14px');
   html += '<div class="tabs stk-tabs">' + STK_TABS.map(([k, l]) => '<a href="javascript:void 0" class="' + (T === k ? 'on' : '') + '" onclick="stkTab(\'' + k + '\')">' + l + '</a>').join('') + '</div>';
   if (T === 'overview') {
 

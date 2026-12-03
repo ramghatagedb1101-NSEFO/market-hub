@@ -2,6 +2,26 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~06:05 IST: market screens (highs and lows, most active, circuits, indices, IPOs, corporate actions, results season) and price alerts
+- Owner, 3 Dec: "what does every market app have that we don't?", then "1 to 7". Seven basics every market app has,
+  built from NSE's own files only (`hub/insights.py`, in the morning insights run; data step pushed earlier as 17a1196 /
+  15405d1).
+- Phone: Ideas > **Market** (was "Movers"), a row of buttons for: Gainers and losers, 52-week highs and lows, Most
+  active (last session's traded value), Circuits (NSE's price-band list: locked at the limit or touched it), Indices
+  (169 NSE indices, day to year, P/E; tap one for its companies), IPOs (open with bids, coming, listed in the last year:
+  issue price, first-day close, now), Dividends and splits (ex-dates, next 60 days), Results season (Sep 2026 quarter:
+  how many reported, share growing profit and revenue on a year ago, by size and sector, still due). Dashboard: Market >
+  Gainers and losers tabs, Market > IPOs, Sectors > Indices, Calendar > Results season / Corporate actions.
+- Price alerts (owner's own levels, by email): above ₹X, below ₹X, or a move of X% in a day, set from any company page
+  (phone and dashboard), listed with Remove in Settings / Email alerts. Checked in the relay's 5-minute market-hours
+  watch (`relay/PriceAlerts.gs`, script property PRICE_ALERTS, up to 50); above / below fire once, a day move once a
+  day; refused if the price is already past the level. They run even when watchlist move emails are off; they need the
+  day's Kite login.
+- Not shown: bonds, G-secs, REITs and InvITs in IPOs and corporate actions (a Power Finance bond had shown as an IPO).
+  "Beat" in results season means growth on a year ago: there are no official estimates. NSE serves no member file for
+  three indices (Chemicals, Capital Markets, Total Market); their rows say so.
+- Phone cache market-hub-v83.
+
 ## Thu 3 Dec 2026, ~02:00 IST: Gainers and losers; splits filed without a date; share counts after a split
 - New screen (owner: "daily, weekly, monthly, qtrly and yearly gainers and losers, filters for large/mid/small/micro";
   then "see how other websites show this and try to make a better version"). Phone: Ideas > Movers. Dashboard: Market >

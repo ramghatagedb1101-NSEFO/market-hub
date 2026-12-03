@@ -246,6 +246,8 @@
       <div style="margin-top:14px"><b>Notifications</b></div>
       <div class="mut" id="push-status" style="margin-top:4px">Checking…</div>
       <button class="btn" id="push-btn" type="button" style="margin-top:6px">Turn on notifications</button>
+      <div style="margin-top:14px"><b>Price alerts</b></div>
+      <div id="pa-list" style="margin-top:4px"></div>
       <div style="margin-top:14px"><b>This device</b></div>
       <button class="btn" id="signout" type="button" style="margin-top:6px">Sign out</button>
     </div>
@@ -444,7 +446,7 @@
       else if (r.state === "no_login") { b.style.display = ""; if (r.login_link) b.href = r.login_link; }
     } catch(e) {}
   }
-  $("#gear").onclick = () => { $("#settings").classList.add("on"); refreshPushUi(); refreshKite(); };
+  $("#gear").onclick = () => { $("#settings").classList.add("on"); refreshPushUi(); refreshKite(); PALERTS = null; drawPASettings(); };
   // A tapped Kite reminder lands here (sw.js): iOS will not open an outside site from a notification tap,
   // so the app opens on Settings with the usual "Log in to Kite" button highlighted -- one more tap.
   function openKiteLogin(){
@@ -1127,22 +1129,183 @@
       (!MV.all && rows.length > 10 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
       `<div class="foot">${MV.size ? esc(MV_HINT[MV.size]) + ". " : ""}${since ? "Change since close " + esc(dayTxt(parseDay(since))) + ". " : ""}${esc(asClose(M.session))}.${gap ? ` ${f(gap)} without a figure for this period (listed or renamed since).` : ""} Not advice.</div>`;
   }
+  // ---- Market (3 Dec 2026, owner's pick "1 to 7" from the "what every market app has that we don't" list): the
+  // Gainers and losers list grew into Ideas → Market, with 52-week highs and lows, most active, circuits, indices
+  // with their companies, IPOs, corporate actions and the results season, all from the morning insights file
+  // (hub/insights.py), the same lists as the dashboard's Market and Calendar pages.
+  const MK_VIEWS = [["movers", "Gainers and losers"], ["highs", "52-week highs"], ["active", "Most active"], ["circuits", "Circuits"],
+                    ["indices", "Indices"], ["ipos", "IPOs"], ["actions", "Dividends and splits"], ["season", "Results season"]];
+  const MK = { view: "movers", hl: "1", cir: "up", ixg: "sector", ixo: "", ipo: "live", ipos: "main", ca: "all", rs: "" };
+  function mkSet(k, v){ if (k === "ixo") MK.ixo = MK.ixo === v ? "" : v; else MK[k] = v; if (k !== "all") MV.all = false; if (k === "view") MV.size = ""; drawIdeas(); }
+  function mkChips(){
+    return `<div id="mk-chips" style="display:flex;gap:6px;overflow-x:auto;padding:0 0 10px;margin:0 -2px;scrollbar-width:none">${MK_VIEWS.map(([k, l]) =>
+      `<button class="tag${MK.view === k ? " on" : ""}"${MK.view === k ? " data-on" : ""} style="flex:0 0 auto;margin:0;padding:6px 10px;font-size:11.5px;cursor:pointer;${MK.view === k ? "background:var(--blu);border-color:var(--blu);color:#fff" : "background:transparent"}" onclick="mkSet('view','${k}')">${l}</button>`).join("")}</div>`;
+  }
+  const mkSeg = (k, list) => `<div class="seg">${list.map(([v, l]) => `<button class="${String(MK[k]) === String(v) ? "on" : ""}" onclick="mkSet('${k}','${v}')">${l}</button>`).join("")}</div>`;
+  const mvSizeSeg = () => `<div class="seg">${MV_SIZE.map(([v, l]) => `<button class="${MV.size === v ? "on" : ""}" onclick="mvSet('size','${v}')">${l}</button>`).join("")}</div>`;
+  const mkEmpty = t => `<div class="panel"><div class="pb mut">${t}</div></div>`;
+  const mkList = (rows, cap, row) => (rows.length ? `<div class="panel"><div class="pb">${(MV.all ? rows : rows.slice(0, cap)).map(row).join("")}</div></div>` : mkEmpty("None in this group.")) +
+    (!MV.all && rows.length > cap ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "");
+  const mkRow = (sym, sub, right, right2, mine) => `<div class="sr" onclick="openStock('${esc(sym)}')"><div style="min-width:0;flex:1"><div class="s1">${esc(sym)}${mine && mine.has(sym) ? ' <span class="tag g">★</span>' : ""}</div>
+      <div class="s2">${sub}</div></div><div style="text-align:right">${right}<div class="s2" style="font-family:var(--mono)">${right2}</div></div></div>`;
+  const crs = x => x == null ? "–" : "₹" + f(x, x < 10 ? 1 : 0) + " cr";
+  function highsHtml(M){
+    const mine = mvMine(), hl = Number(MK.hl), rows = M.rows.filter(r => r[10] === hl && (!MV.size || r[1] === MV.size)).sort((a, b) => hl > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0));
+    return mkSeg("hl", [["1", `Highs · ${f(M.rows.filter(r => r[10] === 1).length)}`], ["-1", `Lows · ${f(M.rows.filter(r => r[10] === -1).length)}`]]) + mvSizeSeg() +
+      mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + (r[9] >= 3 ? " · heavy volume" : ""), `<b class="${cls(r[2])}" style="font:600 13px var(--mono)">${pct(r[2], 1)}</b>`, "₹" + f(r[7], 2), mine)) +
+      `<div class="foot">Closed at the highest (lowest) close of the last 52 weeks. ${esc(asClose(M.session))}.</div>`;
+  }
+  function activeHtml(M){
+    const mine = mvMine(), td = M.cols.indexOf("td");
+    if (td < 0) return mkEmpty("This list appears after the next morning run.");
+    const rows = M.rows.filter(r => r[td] != null && (!MV.size || r[1] === MV.size)).sort((a, b) => b[td] - a[td]);
+    return mvSizeSeg() + mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + ` · <span class="${cls(r[2])}">${pct(r[2], 1)}</span>`, `<b style="font:600 13px var(--mono)">${crs(r[td])}</b>`, "₹" + f(r[7], 2), mine)) +
+      `<div class="foot">Value traded on NSE in the last session. ${esc(asClose(M.session))}.</div>`;
+  }
+  function circuitsHtml(I){
+    const C = I.circuits, M = I.movers || {};
+    if (!C || !C.up) return mkEmpty("This list appears after the next morning run.");
+    const mine = mvMine(), size = {}; (M.rows || []).forEach(r => size[r[0]] = r[1]);
+    const rows = (C[MK.cir] || []).filter(r => !MV.size || size[r[0]] === MV.size).sort((a, b) => b[5] - a[5] || (MK.cir === "up" ? (b[3] || 0) - (a[3] || 0) : (a[3] || 0) - (b[3] || 0)));
+    return mkSeg("cir", [["up", `Upper · ${f((C.up || []).length)}`], ["down", `Lower · ${f((C.down || []).length)}`]]) + mvSizeSeg() +
+      mkList(rows, 15, r => mkRow(r[0], (esc(nameOf(r[0])) || esc(r[1])) + " · " + (r[5] ? "<b>locked at the limit</b>" : "touched it"), `<b class="${cls(r[3])}" style="font:600 13px var(--mono)">${pct(r[3], 1)}</b>`, "₹" + f(r[2], 2) + (r[4] ? " · " + f(r[4]) + "% limit" : ""), mine)) +
+      `<div class="foot">NSE's price-band list for the last session${C.at ? ", read " + esc(String(C.at).slice(11)) + " IST " + esc(dayTxt(parseDay(String(C.at).slice(0, 10)))) : ""}. Limit: the most the price may move in a day.</div>`;
+  }
+  function indicesHtml(I){
+    const X = I.indices, M = I.movers || {};
+    if (!X || !X.rows) return mkEmpty("Index performance appears after the next morning run.");
+    const ci = X.cols.indexOf(MV.per), mi = (M.cols || []).indexOf(MV.per), mine = mvMine(), mv = {}; (M.rows || []).forEach(r => mv[r[0]] = r);
+    const rows = X.rows.filter(r => r[1] === MK.ixg);
+    const members = name => { const list = ((X.members || {})[name] || []).map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi]));
+      if (!list.length) return `<div class="mut" style="font-size:11.5px;padding:4px 0 8px">NSE does not publish this index's companies.</div>`;
+      return `<div style="padding:0 0 8px 10px;border-left:2px solid var(--ln2);margin:0 0 6px">${list.map(r => mkRow(r[0], esc(nameOf(r[0])), `<b class="${cls(r[mi])}" style="font:600 12.5px var(--mono)">${pct(r[mi], 1)}</b>`, r[7] == null ? "–" : "₹" + f(r[7], 2), mine)).join("")}</div>`; };
+    const nameJs = n => esc(JSON.stringify(n));
+    return mkSeg("ixg", [["sector", "Sectors"], ["broad", "Broad market"], ["other", "Others"]]) +
+      `<div class="seg">${MV_PER.map(([v, l]) => `<button class="${MV.per === v ? "on" : ""}" onclick="mvSet('per','${v}')">${l}</button>`).join("")}</div>` +
+      `<div class="panel"><div class="pb">${rows.map(r => `<div class="sr" onclick="mkSet('ixo',${nameJs(r[0])})"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}</div><div class="s2">${(X.members || {})[r[0]] ? (MK.ixo === r[0] ? "▾ " : "▸ ") + f(X.members[r[0]].length) + " companies" : ""}${r[8] != null ? ((X.members || {})[r[0]] ? " · " : "") + "P/E " + f(r[8], 1) : ""}</div></div>
+        <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">${f(r[2], 2)}</div></div></div>${MK.ixo === r[0] ? members(r[0]) : ""}`).join("")}</div></div>` +
+      `<div class="foot">${(M.since || {})[MV.per] ? "Change since close " + esc(dayTxt(parseDay(M.since[MV.per]))) + ". " : ""}${esc(asClose(X.session))}. Tap an index for its companies.</div>`;
+  }
+  function iposHtml(I){
+    const P = I.ipos;
+    if (!P || !P.rows) return mkEmpty("IPOs appear after the next morning run.");
+    const all = P.rows.filter(r => r.seg === MK.ipos), live = all.filter(r => r.st !== "listed"), listed = all.filter(r => r.st === "listed");
+    const st = { open: `<b class="up">Open</b>`, upcoming: "Coming", closed: "Closed · listing soon" };
+    const days = r => r.o && r.c ? esc(dayTxt(parseDay(r.o))) + " – " + esc(dayTxt(parseDay(r.c))) : "";
+    const vs = (x, ip) => x == null || !ip ? "" : ` <span class="${cls(x / ip - 1)}">${pct((x / ip - 1) * 100, 0)}</span>`;
+    const body = MK.ipo === "live"
+      ? (live.length ? `<div class="panel"><div class="pb">${live.map(r => `<div class="sr" style="cursor:default"><div style="min-width:0;flex:1"><div class="s1">${esc(r.n || r.s)}</div><div class="s2">${st[r.st]} · ${days(r)}</div></div>
+          <div style="text-align:right"><b style="font:600 12.5px var(--mono)">${esc(r.band || "–")}</b><div class="s2">${r.x != null ? f(r.x, 1) + "× bid" : ""}</div></div></div>`).join("")}</div></div>` : mkEmpty("No issues open or announced."))
+      : mkList(listed, 15, r => `<div class="sr" onclick="openStock('${esc(r.s)}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r.n || r.s)}</div><div class="s2">Listed ${esc(dayTxt(parseDay(r.l)))} · issue ${r.ip ? "₹" + f(r.ip) : "–"} · first day${vs(r.fc, r.ip) || " –"}</div></div>
+          <div style="text-align:right"><b style="font:600 13px var(--mono)">${r.px ? vs(r.px, r.ip) : "–"}</b><div class="s2" style="font-family:var(--mono)">${r.px ? "₹" + f(r.px, 2) : ""}</div></div></div>`);
+    return mkSeg("ipo", [["live", `Open and coming · ${live.length}`], ["listed", `Listed · ${listed.length}`]]) + mkSeg("ipos", [["main", "Main board"], ["sme", "Small (SME)"]]) + body +
+      `<div class="foot">${MK.ipo === "live" ? "NSE's issue lists. Bid: times the shares on offer." : "Change against the issue price (the top of the price band where NSE prints no final price). NSE closes."}</div>`;
+  }
+  function actionsHtml_(I){
+    const A = I.corp_actions;
+    if (!A) return mkEmpty("Dividends and splits appear after the next morning run.");
+    const mine = mvMine(), today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const want = { all: () => true, dividend: k => k === "dividend", shares: k => ["split", "bonus", "consolidation"].includes(k), mine: () => true }[MK.ca];
+    const rows = A.filter(r => want(r.k) && r.ex >= today && (MK.ca !== "mine" || mine.has(r.s)));
+    let last = "", out = "";
+    (MV.all ? rows : rows.slice(0, 30)).forEach(r => {
+      if (r.ex !== last) { out += `<div class="mut" style="font:600 11px var(--sans);margin:8px 0 2px">${esc(dayTxt(parseDay(r.ex)))}</div>`; last = r.ex; }
+      out += mkRow(r.s, esc(r.t), "", r.rec ? "record " + esc(dayTxt(parseDay(r.rec))) : "", mine);
+    });
+    return mkSeg("ca", [["all", "All"], ["dividend", "Dividends"], ["shares", "Splits, bonus"], ["mine", "Yours"]]) +
+      (rows.length ? `<div class="panel"><div class="pb">${out}</div></div>` : mkEmpty("Nothing in the next 60 days.")) +
+      (!MV.all && rows.length > 30 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
+      `<div class="foot">By ex-date: buy before it to get the dividend or new shares. NSE's corporate actions list.</div>`;
+  }
+  function seasonHtml(I){
+    const R = I.results_season, M = I.movers || {};
+    if (!R || !R.rows) return mkEmpty("The results season appears after the next morning run.");
+    const mine = mvMine(), rows = R.rows.filter(r => !MV.size || r[1] === MV.size), due = (R.due || []).filter(r => !MV.size || r[1] === MV.size);
+    const p = rows.filter(r => r[2] != null), q = rows.filter(r => r[3] != null), pu = p.filter(r => r[2] > 0).length, qu = q.filter(r => r[3] > 0).length;
+    const share = (a, b) => b ? Math.round(100 * a / b) + "%" : "–", qd = parseDay(R.q);
+    const secs = (M.sectors || []).map((x, i) => { const all = rows.filter(r => r[4] === i), a = all.filter(r => r[2] != null); return [x, a.length, a.filter(r => r[2] > 0).length, all.length]; }).filter(x => x[1] >= 5).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
+    const best = p.slice().sort((a, b) => b[2] - a[2]);
+    const row = r => mkRow(r[0], esc(nameOf(r[0])) + ` · revenue <span class="${cls(r[3])}">${pct(r[3], 0)}</span>`, `<b class="${cls(r[2])}" style="font:600 13px var(--mono)">${pct(r[2], 0)}</b>`, "profit", mine);
+    return mvSizeSeg() +
+      `<div class="glance">${tile("REPORTED", f(rows.length), (qd ? MON[qd.getMonth()] + " " + qd.getFullYear() + " quarter" : "") + " · " + f(due.length) + " due", "")}${tile("PROFIT UP", share(pu, p.length), f(pu) + " of " + f(p.length) + " on a year ago", "")}${tile("REVENUE UP", share(qu, q.length), f(qu) + " of " + f(q.length), "")}</div>` +
+      `<div class="panel"><div class="ph"><span>By sector · profit up</span></div><div class="pb">${secs.map(([x, n, u, all]) => `<div class="mrow"><div class="ml"><div>${esc(x)}</div><div>${f(all)} reported</div></div><div class="mv">${share(u, n)}</div></div>`).join("") || `<div class="mut">Too few reported yet.</div>`}</div></div>` +
+      `<div class="panel"><div class="ph"><span>Fastest profit growth</span></div><div class="pb">${best.slice(0, 5).map(row).join("")}</div></div>` +
+      `<div class="panel"><div class="ph"><span>Biggest profit falls</span></div><div class="pb">${best.slice(-5).reverse().map(row).join("")}</div></div>` +
+      `<div class="panel"><div class="ph"><span>Still to report · ${f(due.length)}</span></div><div class="pb">${(MV.all ? due : due.slice(0, 8)).map(r => mkRow(r[0], esc(nameOf(r[0])), "", r[2] ? esc(dayTxt(parseDay(r[2]))) : "date not announced", mine)).join("") || `<div class="mut">Everyone has reported.</div>`}</div></div>` +
+      (!MV.all && due.length > 8 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(due.length)}</button>` : "") +
+      `<div class="foot">Growth: the quarter against the same quarter a year ago, from each company's filed results.</div>`;
+  }
+  function marketHtml(I){
+    const M = I && I.movers;
+    if (MK.view === "movers") return moversHtml(I);
+    if (!I) return mkEmpty("Loading…");
+    if (MK.view === "highs") return M && M.rows ? highsHtml(M) : mkEmpty("This list appears after the next morning run.");
+    if (MK.view === "active") return M && M.rows ? activeHtml(M) : mkEmpty("This list appears after the next morning run.");
+    if (MK.view === "circuits") return circuitsHtml(I);
+    if (MK.view === "indices") return indicesHtml(I);
+    if (MK.view === "ipos") return iposHtml(I);
+    if (MK.view === "actions") return actionsHtml_(I);
+    return seasonHtml(I);
+  }
+
+  // ---- Price alerts (3 Dec 2026): set on the company sheet, all listed in Settings; emailed by the relay
+  // (relay/PriceAlerts.gs), checked every 5 minutes in market hours.
+  let PALERTS = null;
+  async function loadPAlerts(){ try { PALERTS = await relayPost("app_alerts", { token: SESSION }); } catch(e){ PALERTS = { error: e.message }; } }
+  const paText = a => a.k === "above" ? "Above ₹" + f(a.v, 2) : a.k === "below" ? "Below ₹" + f(a.v, 2) : "Moves " + f(a.v, 1) + "% in a day";
+  function paRowP(a, withSym){
+    return `<div class="mrow"><div class="ml"><div>${withSym ? `<b>${esc(a.s)}</b> · ` : ""}${paText(a)}</div><div>${a.hit ? "Reached " + esc(dayTxt(parseDay(a.hit.d))) + " " + esc(a.hit.hm || "") + " at ₹" + f(a.hit.px, 2) : a.price ? "now ₹" + f(a.price, 2) : "waiting"}</div></div>
+      <div class="mv"><button class="btn" style="color:var(--red);border-color:var(--red)" onclick="paDel('${esc(a.id)}', this)">Remove</button></div></div>`;
+  }
+  async function paDel(id, b){
+    if (!confirm("Remove this alert?")) return;
+    b.disabled = true; b.textContent = "Removing…";
+    try { const r = await relayPost("app_alert_remove", { token: SESSION, id }); if (r.error) { b.textContent = "Failed"; return; } } catch(e){ b.textContent = "Failed"; return; }
+    await loadPAlerts(); drawStock(); drawPASettings();
+  }
+  async function paSet(){
+    const k = $("#pa-k").value, v = $("#pa-v").value, b = $("#pa-b"), m = $("#pa-msg");
+    b.disabled = true; b.textContent = "Setting…"; m.textContent = "";
+    try {
+      const r = await relayPost("app_alert_add", { token: SESSION, symbol: ST.symbol, kind: k, value: v });
+      b.disabled = false; b.textContent = "Set alert";
+      if (r.error) { m.innerHTML = `<span class="dn">${esc(r.error)}</span>`; return; }
+      await loadPAlerts(); OPEN.alert = true; drawStock();
+      const m2 = $("#pa-msg"); if (m2) m2.textContent = "Set. You get an email when it happens.";
+    } catch(e){ b.disabled = false; b.textContent = "Set alert"; m.innerHTML = `<span class="dn">${esc(e.message)}</span>`; }
+  }
+  function paSection(){
+    if (!PALERTS) { loadPAlerts().then(() => { if (ST) drawStock(); }); return ""; }
+    const mine = ((PALERTS || {}).items || []).filter(a => a.s === ST.symbol);
+    const body = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select id="pa-k" class="sq" style="flex:1 1 150px;height:34px;font-size:13px"><option value="above">Price goes above ₹</option><option value="below">Price goes below ₹</option><option value="move">Moves in a day by %</option></select>
+        <input id="pa-v" class="sq" type="number" step="any" min="0" inputmode="decimal" placeholder="Amount" style="flex:0 1 100px;height:34px;font-size:13px"><button class="btn" id="pa-b" onclick="paSet()">Set alert</button></div>
+      <div id="pa-msg" class="mut" style="font-size:11.5px;margin-top:4px">By email, checked every 5 minutes in market hours.</div>${mine.map(a => paRowP(a, false)).join("")}`;
+    return sect("alert", "🔔 Price alert", mine.filter(a => !a.hit).length ? f(mine.filter(a => !a.hit).length) + " set" : "", body);
+  }
+  async function drawPASettings(){
+    const el = $("#pa-list"); if (!el) return;
+    if (!PALERTS) { el.innerHTML = `<div class="mut">Loading…</div>`; await loadPAlerts(); }
+    const items = (PALERTS && PALERTS.items) || [];
+    el.innerHTML = PALERTS && PALERTS.error ? `<div class="mut">${esc(PALERTS.error)}</div>` : items.length ? items.map(a => paRowP(a, true)).join("") : `<div class="mut">None yet. Set one on any company: 🔔 Price alert.</div>`;
+  }
   async function drawIdeas(){
     const el = $("#mb-body");
     if (IDEAS_TAB === "movers") {
-      const segM = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Movers"]].map(([k, l]) =>
+      const segM = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Market"]].map(([k, l]) =>
         `<button class="${IDEAS_TAB === k ? "on" : ""}" onclick="setIdeasTab('${k}')">${l}</button>`).join("")}</div>`;
       if (!INSD || !CO_NAMES) {
         el.innerHTML = segM + `<div class="panel"><div class="pb mut">Loading…</div></div>`;
         await insGet(); try { await loadNames(); } catch(e){}
         if (IDEAS_TAB !== "movers") return;
       }
-      el.innerHTML = segM + moversHtml(INSD);
+      el.innerHTML = segM + mkChips() + marketHtml(INSD);
+      const row = $("#mk-chips"), on = row && row.querySelector("[data-on]");    // the chosen list stays in sight
+      if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 40);
       return;
     }
     if (!SL) return;
     const L = SL.lists, tr = SL.track_record || {}, st = (tr.styles || {});
-    const seg = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Movers"]].map(([k, l]) =>
+    const seg = `<div class="seg">${[["compounders", "Compounders"], ["watch", "★ Watchlist"], ["movers", "Market"]].map(([k, l]) =>
       `<button class="${IDEAS_TAB === k ? "on" : ""}" onclick="setIdeasTab('${k}')">${l}</button>`).join("")}</div>`;
     const rec = s => s && s.stints ? `${s.avg_excess >= 0 ? "+" : ""}${f(s.avg_excess, 1)} pts` : "–";
     const tiles = `<div class="glance">${tile("COMPOUNDERS", rec(st.compounders), st.compounders ? `${st.compounders.beat_nifty} of ${st.compounders.stints} beat NIFTY` : "", cls(st.compounders && st.compounders.avg_excess))}
@@ -2008,6 +2171,7 @@
       `<div class="note" style="margin-top:4px">Chart: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div>`;
     const retBits = [["1M", "ret_1m"], ["3M", "ret_3m"], ["12M", "ret_12m"]].filter(([, k]) => pv(k) != null).map(([l, k]) => l + " " + pct(pv(k), 1));
     let html = head + sect("chart", "Price", esc(retBits.join(" · ")), chartBody);
+    html += paSection();        // 3 Dec 2026: price alerts
 
     // 2 why it is on the Shortlist
     if (x) html += sect("shortlist", `Why it's on the ${x.style === "compounders" ? "Compounders" : "Emerging"} list`, `Rank #${x.rank} of 8 · score ${f(x.score, 0)}`,
@@ -2282,7 +2446,7 @@
   if (SESSION) start(); else { showGate(); ticking = true; liveTick(); setInterval(politeTick, 60000); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   // Handlers used by inline onclick attributes in the Ideas, Today and stock-sheet markup.
-  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, mvSet, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
+  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
                           openSearch, closeSearch, drawSearch, sxToggle, setResMode, refreshSummary });
 })();
 </script>

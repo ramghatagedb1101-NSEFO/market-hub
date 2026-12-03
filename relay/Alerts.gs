@@ -5,6 +5,7 @@
  *   watchlist moves      doGet mode=watch_check from the live-quotes job, every 5 minutes in market hours:
  *                        a move of 4% or more since yesterday's close, once per company per day, and
  *                        again at 8%; several companies in one check share one email
+ *   price alerts         the owner's own levels (PriceAlerts.gs), in the same check (3 Dec 2026)
  * Each can be switched off on the dashboard (Overview, "Email alerts"); the switches are the script
  * properties ALERT_DIGEST and ALERT_MOVES ('off' = off, anything else = on).
  */
@@ -61,13 +62,16 @@ function watchCheck_(key) {
   const props = PropertiesService.getScriptProperties();
   const relayKey = props.getProperty('RELAY_KEY') || '';
   if (!relayKey || key !== relayKey) return { error: 'forbidden' };
-  if (!alertOn_('ALERT_MOVES')) return { ok: true, skipped: 'switched off' };
-  const syms = watchList_().map(w => w.s);
-  if (!syms.length) return { ok: true, skipped: 'empty watchlist' };
+  // 3 Dec 2026: the owner's own price alerts (PriceAlerts.gs) are checked here too, from the same snapshot; they run
+  // even with the watchlist move emails switched off.
+  const syms = alertOn_('ALERT_MOVES') ? watchList_().map(w => w.s) : [];
+  if (!syms.length && !priceAlertSyms_().length) return { ok: true, skipped: 'nothing to check' };
   // From the platform's one Kite snapshot (Market.gs), which carries the watchlist; no Kite call of its own.
   const snap = marketSnapshot_();
   if (snap.error === 'no_login') return { ok: true, skipped: 'no Kite login today' };
   if (snap.error) return { error: snap.error };
+  const priced = priceAlertCheck_(snap);
+  if (!syms.length) return { ok: true, sent: 0, price_alerts: priced };
   const body = { data: {} };
   syms.forEach(s => { const x = snap.q['NSE:' + s]; if (x) body.data['NSE:' + s] = { last_price: x[0], ohlc: { close: x[1] } }; });
   const today = todayIst_();
@@ -84,7 +88,7 @@ function watchCheck_(key) {
     st.sent[sym] = step;
     moves.push({ sym: sym, chg: chg, px: q.last_price });
   });
-  if (!moves.length) return { ok: true, sent: 0 };
+  if (!moves.length) return { ok: true, sent: 0, price_alerts: priced };
   const at = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HH:mm');
   const fmt = m => m.sym + ' ' + (m.chg > 0 ? '+' : '') + m.chg.toFixed(1) + '%';
   alertMail_('Market Hub watchlist: ' + moves.map(fmt).join(', '),
@@ -92,5 +96,5 @@ function watchCheck_(key) {
     moves.map(m => '  ' + fmt(m) + ' at Rs ' + m.px.toLocaleString('en-IN')).join('\n') +
     '\n\nEach company alerts once a day at 4% and again at 8%. Switch these off on the dashboard Overview, Email alerts.');
   props.setProperty('MOVE_ALERTS', JSON.stringify(st));
-  return { ok: true, sent: moves.length };
+  return { ok: true, sent: moves.length, price_alerts: priced };
 }
