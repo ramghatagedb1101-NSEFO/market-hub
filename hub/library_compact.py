@@ -15,6 +15,7 @@ import base64
 import json
 
 import requests
+from . import gh_put
 
 STATUS = {"met": "Y", "not_met": "N", "not_testable": "."}
 HH_KEYS = ("promoter", "public", "fii", "dii")
@@ -50,5 +51,5 @@ def publish(repo: str, path: str, payload: dict, headers: dict) -> int:
            "content": base64.b64encode(body).decode("ascii")}
     if got.status_code == 200:
         msg["sha"] = got.json().get("sha")
-    requests.put(url, headers=headers, json=msg, timeout=120).raise_for_status()
+    gh_put.put(url, headers, msg, timeout=180)   # 3 Dec 2026: retried on 409 (hub/gh_put.py)
     return len(body)

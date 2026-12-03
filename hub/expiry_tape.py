@@ -22,6 +22,7 @@ from datetime import datetime
 import requests
 
 from . import config
+from . import gh_put
 
 PRIVATE_REPO = "ramghatagedb1101-NSEFO/market-hub-private"
 START, END = "09:05", "15:46"
@@ -64,7 +65,7 @@ def save(day: dict) -> list:
             put["sha"] = got.json()["sha"]
         elif got.status_code != 404:
             got.raise_for_status()
-        requests.put(url, headers=h, json=put, timeout=60).raise_for_status()
+        gh_put.put(url, h, put, timeout=60)   # 3 Dec 2026: retried on 409 (hub/gh_put.py)
         saved.append(f"{path} ({len(x.get('tape') or [])} minute rows)")
     return saved
 

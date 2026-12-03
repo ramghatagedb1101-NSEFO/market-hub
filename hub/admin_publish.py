@@ -13,6 +13,7 @@ from datetime import datetime
 import requests
 
 from . import config
+from . import gh_put
 from .parameters import PARAMETERS, summary as param_summary
 
 REG_FILE = config.REPO / "hub" / "registry.json"
@@ -82,8 +83,7 @@ def main() -> dict:
             "content": base64.b64encode(payload).decode("ascii")}
     if sha:
         body["sha"] = sha
-    put = requests.put(url, headers=headers, json=body, timeout=60)
-    put.raise_for_status()
+    gh_put.put(url, headers, body, timeout=60)   # 3 Dec 2026: retried on 409 (hub/gh_put.py)
     return {"sent_bytes": len(payload), "saved": True, "file": f"{PRIVATE_REPO}/{PRIVATE_FILE}"}
 
 

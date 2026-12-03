@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, timezone
 import requests
 
 from . import config
+from . import gh_put
 from . import alerts
 from . import bs_budget
 from .multibagger import (universe, fetch, fetch_annual, fetch_insider, fetch_mf,
@@ -557,7 +558,7 @@ def publish(payload: dict, sha: str | None) -> None:
            "content": base64.b64encode(body).decode("ascii")}
     if sha:
         msg["sha"] = sha
-    requests.put(url, headers=headers, json=msg, timeout=120).raise_for_status()
+    gh_put.put(url, headers, msg, timeout=180, keep_sha=True)   # 3 Dec 2026: retried on 409 (hub/gh_put.py)
 
 
 def _cell_value(stock: dict, pid: str):

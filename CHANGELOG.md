@@ -2,6 +2,16 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~06:40 IST: saves to the private repo retried when GitHub refuses them (409)
+- The 06:15 library run failed twice saving `library.json`: GitHub answered 409 Conflict because the research program
+  commits to the private repo every few seconds at times (49 commits 06:10-06:28), and a several-MB save that crosses
+  one is refused although the file did not change. Nothing retried, so the day's library (and the market screens' 08:05
+  data) would have stayed on 2 Dec.
+- New `hub/gh_put.py`: on 409 it waits and saves again with the file's current version. The library retries only while
+  `library.json` is still the version it read (never overwrites another batch). Same retry for the siblings that had
+  none: dashboard copy (`library_compact`), admin summary (`admin_publish`), expiry records (`expiry_tape`). The ICICI
+  savers already had one (16 Nov).
+
 ## Thu 3 Dec 2026, ~06:05 IST: market screens (highs and lows, most active, circuits, indices, IPOs, corporate actions, results season) and price alerts
 - Owner, 3 Dec: "what does every market app have that we don't?", then "1 to 7". Seven basics every market app has,
   built from NSE's own files only (`hub/insights.py`, in the morning insights run; data step pushed earlier as 17a1196 /
