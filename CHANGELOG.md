@@ -2,6 +2,16 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~18:00 IST: day and week charts on the phone
+- Owner: "in the charts on the phone, why i am unable to see day and week charts?" The phone's company chart offered only
+  1M / 6M / 1Y / 5Y; the relay has served 1D (5-minute) and 5D (15-minute) prices since 11 Oct 2026, but only the
+  dashboard asked for them. `docs/index.html` now has 1D and 5D buttons, the same as the dashboard.
+- Before the morning Kite login they show the last week of daily closes, with the line "Daily closes for now. Prices
+  through the day appear after the morning Kite login." (the dashboard's rule for the same case).
+- Also fixed: opening another company while 1M (now also 1D / 5D) was picked left its chart blank; a range now shows
+  "Loading…" while it loads, and a failed load is tried again on the next tap. Tested at 375 px before and after the login.
+- `docs/sw.js` cache market-hub-v85.
+
 ## Thu 3 Dec 2026, ~17:00 IST: market value for companies the paid source gives no share count for
 - Found checking Gainers and losers: 102 companies sat in no size group (Abbott India, Bajaj Holdings, Bayer CropScience,
   Go Digit, Canara HSBC Life among them) and had no market value or P/E on their pages; 113 in the library. Market value

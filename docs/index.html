@@ -1991,6 +1991,9 @@
   }
 
   let ST = null, stChart = null, ST_RANGE = "1Y";
+  // 3 Dec 2026 (owner: "unable to see day and week charts"): 1D / 5D / 1M are their own intraday series from the relay
+  // (Kite after the morning login, else daily closes); 6M / 1Y / 5Y are cut from the 5-year daily series.
+  const stKey = r => ["1D", "5D", "1M"].includes(r) ? r : "5Y";
   async function openStock(sym){
     recent.add(sym);
     ST = { symbol: sym, item: slItem(sym), watch: WATCH && (WATCH.items || []).find(w => w.symbol === sym), data: null, profile: null, ranges: {}, results: null, funds: null };
@@ -2001,7 +2004,7 @@
     if (!CAT) loadNames().then(() => { if (ST && ST.symbol === sym) drawStock(); }).catch(() => {});
     const done = r => { if (r && r.error === "session_expired") { closeStock(); signOut("Your session ended. Sign in again."); return false; } return ST && ST.symbol === sym; };
     relayPost("app_stock", { token: SESSION, symbol: sym, range: "5Y" })
-      .then(r => { if (!done(r)) return; ST.data = r; ST.ranges["5Y"] = r.chart; drawStock(); })
+      .then(r => { if (!done(r)) return; ST.data = r; ST.ranges["5Y"] = r.chart; drawStock(); if (stKey(ST_RANGE) !== "5Y") setStRange(ST_RANGE); })
       .catch(e => { if (ST && ST.symbol === sym) { ST.data = { error: e.message }; drawStock(); } });
     relayPost("app_profile", { token: SESSION, symbol: sym })
       .then(r => { if (!done(r)) return; ST.profile = r; drawStock(); })
@@ -2010,11 +2013,14 @@
   function closeStock(){ $("#stock").classList.remove("on"); if (stChart) { try { stChart.remove(); } catch(e){} stChart = null; } ST = null; }
   async function setStRange(r){
     ST_RANGE = r;
-    const key = r === "1M" ? "1M" : "5Y";
-    if (!ST.ranges[key]) {
-      try { const x = await relayPost("app_stock", { token: SESSION, symbol: ST.symbol, range: key }); ST.ranges[key] = x.chart; } catch(e){ ST.ranges[key] = { error: e.message }; }
+    const key = stKey(r);
+    const S = ST;
+    if (!S.ranges[key] || S.ranges[key].error) {
+      S.ranges[key] = { loading: true }; drawStock();
+      try { const x = await relayPost("app_stock", { token: SESSION, symbol: S.symbol, range: key }); S.ranges[key] = x.chart || { error: x.error || "The chart could not be loaded. Try again." }; }
+      catch(e){ S.ranges[key] = { error: e.message }; }
     }
-    drawStock();
+    if (ST === S) drawStock();
   }
   async function toggleStar(){
     if (!ST) return;
@@ -2078,7 +2084,7 @@
   function sxToggle(el){
     const id = el.dataset.id; OPEN[id] = el.open;
     if (!el.open || !ST) return;
-    if (id === "chart") drawStockChart(ST.ranges[ST_RANGE === "1M" ? "1M" : "5Y"] || {});
+    if (id === "chart") drawStockChart(ST.ranges[stKey(ST_RANGE)] || {});
     if ((id === "results" || id === "news") && !ST.results) loadResults();
     if (id === "funds" && !ST.funds) loadFunds();
   }
@@ -2148,7 +2154,7 @@
     if (!ST) return;
     const d = ST.data || {}, P = ST.profile || {}, x = ST.item;
     $("#st-star").textContent = d.starred ? "★ Starred" : "☆ Star";
-    const C = ST.ranges[ST_RANGE === "1M" ? "1M" : "5Y"] || {};
+    const C = ST.ranges[stKey(ST_RANGE)] || {};
     const daily = (ST.ranges["5Y"] || {}).candles || [];
     const last = daily.length ? daily[daily.length - 1] : null, prev = daily.length > 1 ? daily[daily.length - 2] : null;
     const chg = last && prev ? (last[4] / prev[4] - 1) * 100 : null;
@@ -2173,9 +2179,10 @@
       ${P.error ? `<div class="amb" style="font-size:11.5px">${esc(P.error)}</div>` : ""}</div>`;
 
     // 1 price
-    const chartBody = `<div class="seg" style="margin-bottom:6px">${["1M", "6M", "1Y", "5Y"].map(r => `<button class="${ST_RANGE === r ? "on" : ""}" onclick="setStRange('${r}')">${r}</button>`).join("")}</div>` +
+    const chartBody = `<div class="seg" style="margin-bottom:6px">${["1D", "5D", "1M", "6M", "1Y", "5Y"].map(r => `<button class="${ST_RANGE === r ? "on" : ""}" onclick="setStRange('${r}')">${r}</button>`).join("")}</div>` +
       (d.error ? `<div class="amb">${esc(d.error)}</div>` : C.error ? `<div class="amb" style="font-weight:600">${esc(C.error)}</div>${C.fix ? `<div style="margin-top:4px"><b>What to do:</b> ${esc(C.fix)}</div>` : ""}`
-        : `<div id="st-chart" style="height:190px"></div>`) +
+        : C.loading ? `<div class="mut" style="height:190px">Loading…</div>`
+        : `<div id="st-chart" style="height:190px"></div>` + (C.note && C.interval === "day" && ["1D", "5D", "1M"].includes(ST_RANGE) ? `<div class="note">${/Kite login$/.test(C.note) ? "Daily closes for now. Prices through the day appear after the morning Kite login." : "Daily closes for now: " + esc(String(C.note).replace(/^showing daily (closes|prices); /, ""))}</div>` : "")) +
       `<div class="note" style="margin-top:4px">Chart: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></div>`;
     const retBits = [["1M", "ret_1m"], ["3M", "ret_3m"], ["12M", "ret_12m"]].filter(([, k]) => pv(k) != null).map(([l, k]) => l + " " + pct(pv(k), 1));
     let html = head + sect("chart", "Price", esc(retBits.join(" · ")), chartBody);
@@ -2291,7 +2298,8 @@
     if (C.interval === "day" && ST_RANGE !== "5Y") {
       const lastDay = parseDay(c[c.length - 1][0]);
       // 13 Nov 2026: 1M fell through to a year here before the Kite login (daily closes only)
-      const cut = new Date(lastDay.getTime() - ({ "1M": 31, "6M": 183, "1Y": 365 }[ST_RANGE] || 365) * 86400e3).toISOString().slice(0, 10);
+      // 1D / 5D on daily closes (before the Kite login) show the last week, as on the dashboard
+      const cut = new Date(lastDay.getTime() - ({ "1D": 7, "5D": 7, "1M": 31, "6M": 183, "1Y": 365 }[ST_RANGE] || 365) * 86400e3).toISOString().slice(0, 10);
       c = c.filter(r => r[0] >= cut);
     }
     const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
