@@ -131,7 +131,9 @@ WHY = (
     ("roe_avg_5y", "Average ROE", lambda v: f"{v:.1f}% over 5 years", 1),
     ("profitable_share_10y", "Profitable in", lambda v: f"{v:.0f}% of the last 10 years", 1),
     ("profit_up_share_10y", "Profit grew in", lambda v: f"{v:.0f}% of the last 10 years", 1),
-    ("profit_worst_fall_10y", "Worst yearly profit change in 10 years", lambda v: f"{v:+.0f}%", 1),
+    # 3 Dec 2026: "-0%" / "+17%" read as nonsense on the phone; said in words instead
+    ("profit_worst_fall_10y", "Profit", lambda v: "rose every year for the last 10 years" if v >= 0
+        else f"never fell more than {max(1, _rnd(-v))}% in a year over the last 10 years", 1),
     ("roe", "ROE", lambda v: f"{v:.1f}%", 1), ("roce", "ROCE", lambda v: f"{v:.1f}%", 1),
     ("net_margin", "Net margin", lambda v: f"{v:.1f}%", 1),
     ("profit_consistency_8q", "Profit up in", lambda v: f"{v:.0f} of the last 8 quarters", 1),

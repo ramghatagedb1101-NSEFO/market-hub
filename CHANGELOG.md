@@ -2,6 +2,11 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~09:50 IST: worst-year profit line in words
+- The phone showed "Worst yearly profit change in 10 years -0%" (Capri Global) and "+17%" (Caplin Point). Now "Profit
+  rose every year for the last 10 years" or "Profit never fell more than 6% in a year over the last 10 years"
+  (`hub/shortlist.py` WHY). Wording only.
+
 ## Thu 3 Dec 2026, ~08:40 IST: pledge note wording
 - The first live run showed "Promoters have pledged 0.0% of their shares" for Cholamandalam Financial Holdings (a pledge
   under 0.05%). Now reads "under 0.1%" (`hub/shortlist.py`). The note still shows for any pledge.
