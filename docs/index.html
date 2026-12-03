@@ -1054,11 +1054,13 @@
     drawIdeas();
   }
   function setIdeasTab(t){ IDEAS_TAB = t; drawIdeas(); }
+  let SL_ALL = false;
+  function slAll(on){ SL_ALL = on; drawIdeas(); }
   function slItem(sym){
     if (!SL) return null;
     for (const st of ["compounders"]) {
       const L = SL.lists[st] || {};
-      const x = (L.top || []).concat(L.next || []).find(i => i.symbol === sym);
+      const x = (L.top || []).concat(L.next || []).find(i => i.symbol === sym) || (L.all || []).find(i => i.symbol === sym && i.rank);
       if (x) return Object.assign({ style: st }, x);
     }
     return null;
@@ -1323,6 +1325,12 @@
     } else {
       const X = L[IDEAS_TAB] || {};
       body = (X.top || []).map(ideaCard).join("") || `<div class="panel"><div class="pb mut">No companies qualify today.</div></div>`;
+      // 3 Dec 2026: every company that passes, behind "See all"
+      const A = (X.all || []).filter(a => !(X.top || []).some(t => t.symbol === a.symbol));
+      if (A.length) body += SL_ALL
+        ? `<div class="panel"><div class="ph"><span>All that pass · ${X.ranked}</span><span class="mut" style="font-weight:400;cursor:pointer" onclick="slAll(false)">Hide</span></div><div class="pb" style="padding-top:2px">` +
+          A.map(a => `<div class="mrow" style="cursor:pointer" onclick="openStock('${esc(a.symbol)}')"><div class="ml"><div><b>${a.rank ? "#" + a.rank + " " : ""}${esc(a.symbol)}</b> <span class="mut">${esc(a.name || "")}</span></div><div>${esc([((a.why || [])[0] || "").split(" - better")[0], a.rank ? "" : "Held back: two from its industry rank higher"].filter(Boolean).join(" · "))}</div></div><div class="mv">score ${a.score}<div class="${cls(a.ret_12m)}" style="font-size:11px">${a.ret_12m == null ? "" : "12M " + pct(a.ret_12m)}</div></div></div>`).join("") + `</div></div>`
+        : `<button class="btn" style="width:100%;margin-top:2px" onclick="slAll(true)">See all ${X.ranked} that pass</button>`;
     }
     el.innerHTML = `<div class="sec">Track record · average vs NIFTY since joining</div>${tiles}${seg}${body}
       <div class="foot">Updated ${esc(asSnap(SL.generated).replace(/^As of /, ""))}. Not advice.</div>`;
@@ -2151,7 +2159,7 @@
     const ctx = [P.industry, pv("market_value_bucket") != null ? crore(pv("market_value_bucket")) : "", pv("pe") != null ? "P/E " + f(pv("pe"), 1) + "×" : "",
                  pv("from_52w_high") != null ? f(pv("from_52w_high"), 0) + "% from 52-wk high" : ""].filter(Boolean);
     const chk = P.check || {};
-    const tags = [...insTags(ST.symbol), x ? `<span class="tag g">${x.style === "compounders" ? "Compounders" : "Emerging"} list #${x.rank}</span>` : "",
+    const tags = [...insTags(ST.symbol), x ? `<span class="tag g">${x.rank <= 8 ? "Compounders list #" + x.rank : "Passes the compounder rules · #" + x.rank}</span>` : "",
       d.starred ? `<span class="tag a">★ Watchlist</span>` : "",
       chk.status === "ok" ? `<span class="tag g">✓ Matches ${chk.source === "bse" ? "BSE results" : "NSE filing"}</span>` : chk.status === "mismatch" ? `<span class="tag r">NSE figures used</span>` : chk.status === "period_differs" ? `<span class="tag a">NSE figures used</span>` : chk.status === "nse_only" ? `<span class="tag">Figures from NSE filing</span>` : chk.status === "bse_only" ? `<span class="tag">Figures from BSE results</span>` : "",
       (P.flags || []).some(fl => fl.level === "severe") ? `<span class="tag r">Data check: suspect figure</span>` : "",
@@ -2174,7 +2182,7 @@
     html += paSection();        // 3 Dec 2026: price alerts
 
     // 2 why it is on the Shortlist
-    if (x) html += sect("shortlist", `Why it's on the ${x.style === "compounders" ? "Compounders" : "Emerging"} list`, `Rank #${x.rank} of 8 · score ${f(x.score, 0)}`,
+    if (x) html += sect("shortlist", x.rank <= 8 ? "Why it's on the Compounders list" : "Why it passes the compounder rules", `Rank #${x.rank} · score ${f(x.score, 0)}`,
       `<ul class="st-list">${(x.why || []).map(w => `<li>${esc(w.split(" - better")[0])}</li>`).join("")}</ul>` +
       ((x.watch || []).length ? `<div class="mut" style="margin-top:6px">Watch</div><ul class="st-list amb">${x.watch.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : "") +
       (x.check_note ? `<div class="note">${esc(x.check_note)}</div>` : ""));
@@ -2446,7 +2454,7 @@
   if (SESSION) start(); else { showGate(); ticking = true; liveTick(); setInterval(politeTick, 60000); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   // Handlers used by inline onclick attributes in the Ideas, Today and stock-sheet markup.
-  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
+  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, slAll, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
                           openSearch, closeSearch, drawSearch, sxToggle, setResMode, refreshSummary });
 })();
 </script>

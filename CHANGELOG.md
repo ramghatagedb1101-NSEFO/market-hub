@@ -2,6 +2,39 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~07:30 IST: Compounders list ranks steady growers first; banks judged as banks; every company that passes shown
+- Owner, 3 Dec: "same 5-10 stocks, no logic why these names". Checked: the top 8 were led by Great Eastern Shipping,
+  Indian Oil, National Aluminium and Shipping Corp, cyclicals that pass "profit grew 12% a year over 5 years" from a bad
+  starting year and look cheap at the top of their cycle, while 25% of the score rewarded a low P/E. Pidilite, DMart,
+  HUL, Polycab and Persistent passed every rule but ranked lower. Record since 10 Oct: 25 picks, 8 beat NIFTY, -3.2 pts.
+- Score (`hub/shortlist.py`): new steadiness factor, 25% (share of years profit grew, worst one-year profit change,
+  profitable years, worst ROE year, recent quarters); cheapness 25% -> 10%; quality 35% -> 30%; momentum 15% -> 10%. A
+  company whose profit fell more than half in one year within ten is marked "cyclical" and loses 6 points. With profit
+  figures for fewer than 8 of 10 years the steadiness score counts as average ("short record" note).
+- New long-term measures (`hub/library.py` `longterm_values`): `profit_up_share_10y`, `profit_worst_fall_10y`, `roa`,
+  `profit_years_10y` (79 measures). Companies with fewer than 5 group-level annual results use their own-company record
+  (Nestle India; the source holds only 3 years for it, so it still waits).
+- 10-year records that never loaded: 1,185 of 2,626 companies (HDFC Bank, ICICI Bank, SBI, Kotak among them) were read
+  on 11 Oct when the source's history was thinner and kept no record until next year. Every company's annual results are
+  read again once (`ANN_VERSION` 2, about one request a company, in the budget; the quarters are not re-read).
+- Banks: bad loans (gross under 3%, net under 1% of loans) from the bank's own NSE filing and return on assets 1%+
+  replace the operating-cash rule (`nse_results.verify` reads PercentageOfGrossNpa / PercentageOfNpa from the standalone
+  filing; 34 banks checked: HDFC Bank 1.11% / 0.37%, SBI 1.39% / 0.36%). Other lenders skip the cash rules (they were
+  all left out for "operating cash under 0.6x"). Lenders' quality score leaves out ROCE, margins, interest cover,
+  debt/equity and cash ratios (a state bank's "ROCE" read 39%); banks are compared with banks on return on assets and
+  net bad loans.
+- Promoter pledge (owner): was 5% or less; now under 10% of the promoters' shares and not rising over the year; any
+  pledge shows as a watch note. Asian Paints (10.4%, up 1.3 pts) still fails, as it fails on growth (6.5% a year over 5).
+- Two per industry now uses BSE's finer industry (Banks, Capital Markets, Personal Care...): with the 22 broad groups a
+  power exchange and one bank held back HDFC Bank and SBI under "Financial Services".
+- Every company that passes is published (`lists.compounders.all`): phone Ideas > Compounders > "See all N that pass";
+  dashboard Shortlist > "All that pass". The dashboard's Proven compounders screen uses the same bank rules.
+- Tested before release on real data on a branch (`hub/diag_compounders_preview.py`, 4 runs, about 3,200 BharatStock
+  requests): 92 pass (was 62); top 8 (momentum left neutral in the test) Muthoot Finance, Capri Global, IEX, Polycab,
+  Caplin Point, HAL, Action Construction Equipment, SBI; Pidilite #25, HUL #28; National Aluminium #18, Indian Oil #41,
+  Shipping Corp #39, Great Eastern Shipping no longer passes (profitable in under 90% of years).
+- Phone cache market-hub-v84.
+
 ## Thu 3 Dec 2026, ~06:40 IST: saves to the private repo retried when GitHub refuses them (409)
 - The 06:15 library run failed twice saving `library.json`: GitHub answered 409 Conflict because the research program
   commits to the private repo every few seconds at times (49 commits 06:10-06:28), and a several-MB save that crosses

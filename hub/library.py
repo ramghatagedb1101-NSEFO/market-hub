@@ -91,6 +91,12 @@ RULES = {
     "cfo_to_pat_5y": ("Operating cash at least 0.8x profit over 5 years", lambda v: v >= 0.8),
     "roe_avg_5y": ("Average ROE at least 15% over 5 years", lambda v: v >= 15),
     "roe_min_5y": ("ROE at least 10% in every one of the last 5 years", lambda v: v >= 10),
+    # Steadiness (3 Dec 2026): a compounder grows most years and rarely falls hard; a cyclical (shipping, metals, oil
+    # refining) can pass "12% a year over 5 years" from a bad starting year, so the path matters, not only the ends
+    "profit_up_share_10y": ("Profit grew in at least two-thirds of the last 10 years", lambda v: v >= 66),
+    "profit_worst_fall_10y": ("No yearly fall in profit worse than 25% in the last 10 years", lambda v: v >= -25),
+    "roa": ("Return on assets at least 1% (latest year)", lambda v: v >= 1),
+    "profit_years_10y": ("Profit on record for at least 8 of the last 10 years", lambda v: v >= 8),
     "insider_net_shares_6m": ("Promoters net buyers over six months", lambda v: v > 0),
     # Fewer holders, not more, is the bullish read here: heavy existing fund ownership means the
     # market has already found the stock, while thin ownership alongside strong fundamentals is the
@@ -321,8 +327,21 @@ def longterm_values(annual_rows: list[dict]) -> dict:
       cfo_to_pat_5y                                 operating cash over profit, summed over 5 years
       roe_avg_5y / roe_min_5y                       ROE (profit / year-end equity) over 5 years, %
       years_of_history                              annual results available (up to 10 used)
-    A growth rate needs a positive start and end; otherwise it is a gap, not a figure."""
+      profit_up_share_10y                           % of consecutive years (up to 10) in which profit rose (3 Dec 2026)
+      profit_worst_fall_10y                         the worst one-year change in profit over those years, % (a fall
+                                                    into a loss counts as -100)
+      roa                                           latest year's profit / total assets, %
+      profit_years_10y                              years (of the last 10 rows) with a profit figure
+    A growth rate needs a positive start and end; otherwise it is a gap, not a figure.
+
+    3 Dec 2026: a company that has filed consolidated results for only a few years (Nestle India: 2 years, since it
+    bought a subsidiary) is judged on its standalone history when that is the longer record; otherwise it had no
+    long-term record at all."""
     a = _consolidated(annual_rows)
+    stand = sorted((x for x in annual_rows or [] if str(x.get("consolidation_type") or "").lower() == "standalone"),
+                   key=lambda x: x["period_end_date"], reverse=True)
+    if len(a) < 5 and len(stand) > len(a):
+        a = stand
     out = {}
     if len(a) < 5:
         return out
@@ -350,6 +369,8 @@ def longterm_values(annual_rows: list[dict]) -> dict:
         out["profit_cagr_10y"] = g
     last10 = a[:10]
     pats = [r.get("net_profit") for r in last10 if r.get("net_profit") is not None]
+    if pats:
+        out["profit_years_10y"] = len(pats)      # 3 Dec 2026: how long the record really is (banks: from about 2020)
     if len(pats) >= 5:
         out["profitable_share_10y"] = sum(1 for p in pats if p > 0) / len(pats) * 100
     cfos = [r.get("cash_flow_operating") for r in last10 if r.get("cash_flow_operating") is not None]
@@ -368,6 +389,22 @@ def longterm_values(annual_rows: list[dict]) -> dict:
     if len(roes) == 5:
         out["roe_avg_5y"] = sum(roes) / 5
         out["roe_min_5y"] = min(roes)
+    yrs = []
+    for r in last10:
+        try:
+            y = int(str(r["period_end_date"])[:4])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if r.get("net_profit") is not None:
+            yrs.append((y, r["net_profit"]))
+    pairs = [(p1, p0) for (y1, p1), (y0, p0) in zip(yrs, yrs[1:]) if y1 - y0 == 1]   # consecutive years only
+    if len(pairs) >= 4:
+        out["profit_up_share_10y"] = sum(1 for p1, p0 in pairs if p1 > p0) / len(pairs) * 100
+        moves = [(p1 / p0 - 1) * 100 if p1 > 0 else -100.0 for p1, p0 in pairs if p0 > 0]
+        if moves:
+            out["profit_worst_fall_10y"] = min(moves)
+    if a[0].get("net_profit") is not None and (a[0].get("total_assets") or 0) > 0:
+        out["roa"] = a[0]["net_profit"] / a[0]["total_assets"] * 100
     return out
 
 
@@ -827,6 +864,10 @@ def fetch_company_names() -> dict:
 STATE_FILE = config.REPO / "state" / "library_state.json"
 BS_DAILY_BUDGET = int(os.getenv("BS_DAILY_BUDGET", "9000"))   # of 10,000: the rest is left for the admin stock report
 REFRESH_DAYS = {"fin": 120, "ann": 400, "shp": 120, "fund": 30, "docs": 180, "verify": 120}
+# 3 Dec 2026: 2 = annual results read again for every company once: 1,185 of 2,626 had been read on 11 Oct, when the
+# source's history was thinner, and kept no 10-year record (HDFC Bank, ICICI Bank, SBI, Kotak) until next year's
+# results; the new steadiness measures need the annual rows too. About one request a company, spread by the budget.
+ANN_VERSION = 2
 DOCS_FILE = config.SITE_DIR / "data" / "docs.json"   # links to NSE annual reports, transcripts, presentations
 RETRY_DAYS = 3              # BharatStock can lag an NSE filing by a few days
 MAX_TRIES = 3               # per newly filed quarter; after that the age limit takes over
@@ -839,7 +880,8 @@ FIN_KEYS = ("rev_yoy", "profit_yoy", "eps_yoy", "profit_consistency_8q", "profit
             "working_capital_days", "working_capital_change")
 ANN_KEYS = ("cfo", "cfo_to_pat", "cfo_margin", "fcf", "capex", "capex_to_sales", "cfo_growth",
             "capex_change", "rev_cagr_5y", "profit_cagr_5y", "profit_cagr_10y", "eps_cagr_5y",
-            "profitable_share_10y", "cfo_positive_share_10y", "cfo_to_pat_5y", "roe_avg_5y", "roe_min_5y")
+            "profitable_share_10y", "cfo_positive_share_10y", "cfo_to_pat_5y", "roe_avg_5y", "roe_min_5y",
+            "profit_up_share_10y", "profit_worst_fall_10y", "roa", "profit_years_10y")
 # dividend_paid/dividend_policy_change moved out 14 Oct 2026: no longer part of cash_flow_values()'s
 # annual-stage output (see there) -- company_values() computes them fresh every run from corporate
 # actions, so there is nothing to carry forward from a prior published entry.
@@ -925,13 +967,14 @@ def _wants_fund(c: dict, mb_row: dict | None) -> bool:
             (mb_row is not None and mb_row.get("score") is not None and mb_row["score"] >= 2))
 
 
-def needs(c: dict, mb_row: dict | None, today: date) -> list[str]:
+def needs(c: dict, mb_row: dict | None, today: date, bank: bool = False) -> list[str]:
     """The stages this company needs now, in the order they must run (annual before quarterly, since
-    the multi-bagger score made from the quarterly rows uses the annual cash-flow ratio)."""
+    the multi-bagger score made from the quarterly rows uses the annual cash-flow ratio).
+    bank: a bank (BSE classification) -- its bad-loan figures come from the verify stage's NSE filing (3 Dec 2026)."""
     src = c.get("src") or {}
     out = []
 
-    def due(stage):
+    def due(stage, versions=True):
         s = src.get(stage)
         if not s:
             return True
@@ -939,6 +982,8 @@ def needs(c: dict, mb_row: dict | None, today: date) -> list[str]:
         if retry and retry > today:
             return False
         if s.get("migrated"):
+            return True
+        if versions and stage == "ann" and (s.get("lv") or 0) < ANN_VERSION:
             return True
         if stage == "shp" and (s.get("v") or 0) < SHP_VERSION:
             return True
@@ -953,7 +998,7 @@ def needs(c: dict, mb_row: dict | None, today: date) -> list[str]:
 
     if due("ann"):
         out.append("ann")
-    if out or due("fin"):
+    if due("ann", versions=False) or due("fin"):     # a version-only annual re-read does not need the quarters again
         out.append("fin")
     if due("shp"):
         out.append("shp")
@@ -969,7 +1014,8 @@ def needs(c: dict, mb_row: dict | None, today: date) -> list[str]:
         if (c.get("basis") or {}).get("fin") and fin_period and (
                 not v or v.get("period") != fin_period or due("verify")
                 or (v.get("ver") != nse_results.VERIFY_VERSION and ((c.get("check") or {}).get("status") != "ok"
-                                                                   or (v.get("ver") or 0) < nse_results.RECHECK_ALL_FROM))):
+                                                                   or (v.get("ver") or 0) < nse_results.RECHECK_ALL_FROM))
+                or (bank and (c.get("check") or {}).get("bank_v") != nse_results.BANK_VERSION)):
             out.append("verify")
         elif src.get("fin") and not fin_period and (not v or due("verify") or v.get("ver") != nse_results.VERIFY_VERSION):
             out.append("verify")       # BharatStock has no results: the NSE filing supplies them (12 Oct 2026)
@@ -990,7 +1036,8 @@ def _priority(stages: list[str], c: dict) -> int:
         return 1                       # free: costs no BharatStock requests
     if any((src.get(s) or {}).get("want") for s in stages):
         return 2                       # a newer quarter has been filed
-    if any((src.get(s) or {}).get("migrated") for s in stages):
+    if any((src.get(s) or {}).get("migrated") for s in stages) or (
+            "ann" in stages and ((src.get("ann") or {}).get("lv") or 0) < ANN_VERSION):
         return 3
     return 4
 
@@ -1116,6 +1163,7 @@ def refresh_company(sym: str, c: dict, stages: list[str], ctx: dict) -> list[str
                 basis["ann"] = ann
                 _after_fetch(src.setdefault("ann", {}), ann.get("_annual_period"), today)
                 src["ann"]["period"] = ann.get("_annual_period")
+                src["ann"]["lv"] = ANN_VERSION
                 src["ann"]["empty"] = not annual_rows
             elif stage == "fin":
                 rows = _bs(fetch, sym, key)
@@ -1494,7 +1542,8 @@ def main() -> dict:
         log["prices"] = {"error": str(exc)[:120] + " (price figures kept from the last run)"}
 
     # 2. What each company needs, most-needed first.
-    plan = {sym: needs(companies[sym], prior_mb.get(sym), today) for sym in names}
+    banks = {s_ for s_, v_ in cls.items() if len(v_) > 1 and v_[1] == "Banks"}    # 3 Dec 2026: bad-loan figures
+    plan = {sym: needs(companies[sym], prior_mb.get(sym), today, bank=sym in banks) for sym in names}
     work = sorted((s for s in names if plan[s]), key=lambda s: (_priority(plan[s], companies[s]), s))
 
     # Shared budget (14 Oct 2026, hub/bs_budget.py): the manual multibagger / back-test runs and the relay's own calls
@@ -1564,7 +1613,7 @@ def main() -> dict:
         entry["fresh"] = {k: (c.get("src") or {}).get(k, {}).get("on") for k in ("fin", "ann", "shp", "fund", "docs", "verify")}
         chk = c.get("check")
         if chk:
-            entry["check"] = {k: chk.get(k) for k in ("status", "period", "basis", "diffs", "why", "method", "source") if chk.get(k)}
+            entry["check"] = {k: chk.get(k) for k in ("status", "period", "basis", "diffs", "why", "method", "source", "bank") if chk.get(k)}
         fl = data_health.flags(values, chk, (c.get("basis") or {}).get("val"), fin.get("_latest_period"), today)
         if fl:
             entry["flags"] = fl
@@ -1582,7 +1631,7 @@ def main() -> dict:
     prior_matches.update(ctx["symbol_matches"])
 
     # 4. What is still needed, for the tracker and the workflow's decision to run again.
-    after = {sym: needs(companies[sym], ctx["mb_new"].get(sym) or prior_mb.get(sym), today) for sym in names}
+    after = {sym: needs(companies[sym], ctx["mb_new"].get(sym) or prior_mb.get(sym), today, bank=sym in banks) for sym in names}
     pending = {st_: sum(1 for s in names if st_ in after[s]) for st_ in ("fin", "ann", "shp", "fund", "docs", "verify")}
     checks = {}
     for s in names:
@@ -1601,7 +1650,7 @@ def main() -> dict:
     # the merged multi-bagger scores.
     try:
         shortlist_summary = shortlist_mod.publish(merged_stocks, prior_mb, industries, prices, ctx["nifty"], today,
-                                                  datetime.now(config.IST).isoformat(timespec="minutes"), company_names)
+                                                  datetime.now(config.IST).isoformat(timespec="minutes"), company_names, cls)
     except Exception as exc:
         shortlist_summary = {"error": str(exc)[:200]}
     # A year of NSE closes for the charts' free fallback (hub/price_shards.py; prices branch, no history).

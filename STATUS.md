@@ -3,6 +3,13 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Thu 3 Dec 2026: Compounders list reworked (steadiness, banks, lenders, pledge, See all)
+- Every company's annual results are re-read once from the next library run (ANN_VERSION 2): check the run's log that
+  `ann` pending falls to 0 over a day or two and BharatStock use stays under budget.
+- Check after the next run: banks carry `check.bank` (34 banks), HDFC Bank / SBI have a 10-year record, the list's top 8
+  matches the tested one apart from momentum.
+- Nestle India: the source holds 3 annual results; it cannot be judged until it has 5.
+
 ## Thu 3 Dec 2026: market screens and price alerts released
 - Phone Ideas > Market (8 lists), dashboard Market / Sectors > Indices / Calendar tabs; price alerts by email from any
   company page (relay `PriceAlerts.gs`). Data from the 08:05 insights run.

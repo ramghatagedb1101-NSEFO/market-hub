@@ -123,7 +123,8 @@ def left_reason(sym: str, style: str, shortlist: dict, by_sym: dict, joined: lis
         return "Not judged until its 10-year record loads (compounders need years of results, not 8 quarters)"
     if style == "compounders" and s and s.get("cells"):
         v = lambda k: ((s.get("cells") or {}).get(k) or {}).get("value")
-        failed = [name for name, rule in sl.compounder_rules(v) if not rule(v)]
+        chk = s.get("check") or {}
+        failed = [name for name, rule in sl.compounder_rules(v, chk.get("bank")) if not rule(v)]
         if failed:
             return "Fails: " + "; ".join(failed[:2])
     return "No longer passes the compounder rules" if style == "compounders" else "Multi-bagger score fell below 4 of 4"

@@ -14,9 +14,9 @@ Why two lists: the screens answer different questions (steady, widely held vs ea
 league table with a bonus for being in both tilted the list to the large and steady.
 
 Common filters: enough data (35+ testable measures), tradable (Rs 2 cr+ average daily turnover, or Rs
-1,000 cr+ market value when turnover is missing), operating cash at least 0.6x profit, pledge at most 5%.
+1,000 cr+ market value when turnover is missing), operating cash at least 0.6x profit, promoter pledge at most 10% (5% until 3 Dec 2026).
 At most 2 companies per industry in each list, so one sector's good quarter cannot fill it. Industry is
-NSE's (NIFTY Total Market list) or the sector map; smaller companies often have neither, and the cap
+BSE's finer classification (level 2: Banks, Capital Markets, ...) since 3 Dec 2026, else NSE's (NIFTY Total Market list) or the sector map; smaller companies often have neither, and the cap
 cannot apply to them.
 
 Momentum, in the spirit of NSE's Nifty200 Momentum 30 (6- and 12-month price returns relative to
@@ -24,6 +24,14 @@ volatility), with the latest month skipped as in the academic literature -- the 
 reverse, so it is shown only as a "stretched" warning, never as a reason to rank higher:
     mom = average of (6-month return to a month ago, 12-month return to a month ago) / 1-year volatility
 then expressed as a percentile across the library.
+
+Steadiness (3 Dec 2026, owner: "same 5-10 stocks, no logic why these names"): the list was led by shipping, oil refining
+and aluminium -- cyclicals that pass "profit grew 12% a year over 5 years" from a bad starting year and look cheap at
+the top of their cycle, while 25% of the score rewarded a low P/E. The score now leans on steadiness (years of profit
+growth out of 10, the worst one-year fall, profitable years, the worst ROE year, recent quarters) and cheapness weighs
+10%; a company whose profit fell by more than half in a single year within ten is marked as cyclical and marked down.
+Banks are judged on bad loans (gross under 3%, net under 1% of loans, from the bank's own NSE filing) and return on
+assets (1%+) instead of operating cash, which means nothing for a lender; other lenders skip the cash rules.
 
 Track record: one record a week (the first run of each ISO week). A stint starts when a company enters a
 list's top N and ends when it leaves; its return from the entry close is compared with NIFTY 50 over the
@@ -56,7 +64,10 @@ COMPOUNDER_RULES = (
     ("Operating cash 0.8x+ profit over 5 years", lambda v: _ge(v, "cfo_to_pat_5y", 0.8)),
     ("Still delivering: profit grew in 5+ of the last 8 quarters", lambda v: _ge(v, "profit_consistency_8q", 5)),
     ("Held by 30+ fund schemes", lambda v: _ge(v, "mf_schemes_holding", 30)),
-    ("Promoter pledge <= 5%", lambda v: v("pledge_pct") is None or v("pledge_pct") <= 5),
+    # 3 Dec 2026 (owner): was "<= 5%". A small pledge is not alarming, a rising one is: up to 10% of the promoters'
+    # shares (the library's own pledge measure) as long as it is not higher than a year ago
+    ("Promoter pledge under 10% of their shares, not rising over the year",
+     lambda v: v("pledge_pct") is None or (v("pledge_pct") <= 10 and (v("pledge_change") is None or v("pledge_change") <= 0))),
     ("Market cap >= Rs 5,000 cr", lambda v: _ge(v, "market_value_bucket", 5000)),
 )
 LEGACY_COMPOUNDER_RULES = (
@@ -71,9 +82,29 @@ LONGTERM_KEYS = ("profitable_share_10y", "profit_cagr_5y", "roe_avg_5y", "cfo_to
 WAITING_RULES = (("Waiting for its 10-year record to load", lambda v: False),)
 
 
-def compounder_rules(v):
-    """The long-term rules once the company's 10-year record is loaded; until then it cannot qualify."""
-    return COMPOUNDER_RULES if v("profitable_share_10y") is not None else WAITING_RULES
+CASH_RULE = "Operating cash 0.8x+ profit over 5 years"
+
+
+def bank_rules(bank: dict) -> tuple:
+    """3 Dec 2026: a bank's two rules in place of the operating-cash one. bank: its latest filing's bad loans
+    ({"gnpa", "nnpa"}, % of loans), empty until that filing has been read (then the rule is not met)."""
+    g, n = (bank or {}).get("gnpa"), (bank or {}).get("nnpa")
+    return (("Bad loans low: gross under 3%, net under 1% of loans (latest filing)",
+             lambda v: g is not None and n is not None and g <= 3 and n <= 1),
+            ("Return on assets 1%+ (latest year)", lambda v: _ge(v, "roa", 1)))
+
+
+def compounder_rules(v, bank: dict | None = None, financial: bool = False):
+    """The long-term rules once the company's 10-year record is loaded; until then it cannot qualify.
+    bank: a bank's bad-loan figures ({} when not read yet), None for any other company. financial: a lender or other
+    financial company that is not a bank -- the cash rule does not apply (lending is cash going out)."""
+    if v("profitable_share_10y") is None:
+        return WAITING_RULES
+    if bank is not None:
+        return tuple(r for r in COMPOUNDER_RULES if r[0] != CASH_RULE) + bank_rules(bank)
+    if financial:
+        return tuple(r for r in COMPOUNDER_RULES if r[0] != CASH_RULE)
+    return COMPOUNDER_RULES
 # Same factor definitions as the dashboard's factor rankings, except momentum (see the module note).
 FACTORS = {
     "quality": [("roe", 1), ("roce", 1), ("net_margin", 1), ("operating_margin", 1), ("cfo_to_pat", 1),
@@ -82,20 +113,25 @@ FACTORS = {
     "growth": [("rev_yoy", 1), ("profit_yoy", 1), ("eps_yoy", 1), ("profit_run", 1), ("cfo_growth", 1),
                ("rev_cagr_5y", 1), ("profit_cagr_5y", 1), ("eps_cagr_5y", 1)],
     "value": [("pe", -1), ("pb", -1), ("ps", -1), ("dividend_yield", 1)],
+    "steadiness": [("profit_up_share_10y", 1), ("profit_worst_fall_10y", 1), ("profitable_share_10y", 1),
+                   ("roe_min_5y", 1), ("profit_consistency_8q", 1)],
     "ownership": [("promoter_change_yoy", 1), ("fii_change_qoq", 1), ("dii_change_qoq", 1),
                   ("mf_schemes_added", 1), ("pledge_pct", -1)],
 }
 POSITIVE_ONLY = {"pe", "pb", "ps"}
-BASE_INPUTS = {"quality": 8, "growth": 5, "value": 4, "ownership": 5}   # inputs before the long-term ones
+FIN_SKIP = {"roce", "net_margin", "operating_margin", "interest_cover", "debt_to_equity", "cfo_to_pat", "cfo_to_pat_5y"}
+BASE_INPUTS = {"quality": 8, "growth": 5, "value": 4, "ownership": 5, "steadiness": 4}   # inputs before the long-term ones
 BASE_INPUTS = {k: [None] * n for k, n in BASE_INPUTS.items()}
 WEIGHTS = {
-    "compounders": {"quality": .35, "value": .25, "growth": .15, "momentum": .15, "ownership": .10},
+    "compounders": {"quality": .30, "steadiness": .25, "growth": .15, "value": .10, "momentum": .10, "ownership": .10},
     "emerging": {"growth": .35, "momentum": .25, "quality": .20, "value": .10, "ownership": .10},
 }
 WHY = (
     ("profit_cagr_5y", "Profit grew", lambda v: f"{v:.1f}% a year over 5 years", 1),
     ("roe_avg_5y", "Average ROE", lambda v: f"{v:.1f}% over 5 years", 1),
     ("profitable_share_10y", "Profitable in", lambda v: f"{v:.0f}% of the last 10 years", 1),
+    ("profit_up_share_10y", "Profit grew in", lambda v: f"{v:.0f}% of the last 10 years", 1),
+    ("profit_worst_fall_10y", "Worst yearly profit change in 10 years", lambda v: f"{v:+.0f}%", 1),
     ("roe", "ROE", lambda v: f"{v:.1f}%", 1), ("roce", "ROCE", lambda v: f"{v:.1f}%", 1),
     ("net_margin", "Net margin", lambda v: f"{v:.1f}%", 1),
     ("profit_consistency_8q", "Profit up in", lambda v: f"{v:.0f} of the last 8 quarters", 1),
@@ -162,11 +198,13 @@ def momentum_measures(series) -> dict:
 
 FIGURES = ("roe", "net_margin", "rev_yoy", "profit_yoy", "profit_consistency_8q", "promoter_holding",
            "fii_holding", "dii_holding", "pledge_pct", "mf_schemes_holding", "debt_to_equity",
-           "profit_cagr_5y", "rev_cagr_5y", "roe_avg_5y", "profitable_share_10y")
+           "profit_cagr_5y", "rev_cagr_5y", "roe_avg_5y", "profitable_share_10y", "profit_up_share_10y",
+           "profit_worst_fall_10y", "roa")
 
 
 def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, nifty: dict,
-          today: date, names: dict | None = None) -> dict:
+          today: date, names: dict | None = None, cls: dict | None = None) -> dict:
+    banks = {s_ for s_, v_ in (cls or {}).items() if len(v_) > 1 and v_[1] == "Banks"}
     by_sym = {s["symbol"]: s for s in stocks if s.get("cells")}
 
     def value(s, k):
@@ -187,18 +225,45 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         lo, hi = bisect.bisect_left(mom_sorted, x), bisect.bisect_right(mom_sorted, x)
         return _rnd((lo + (hi - lo) / 2) / len(mom_sorted) * 100)
 
+    # 3 Dec 2026: banks and other lenders are scored on what means something for a lender. Return on capital, margins,
+    # interest cover, debt/equity and operating cash are left out of their quality score (a bank's "ROCE" read 36-39% for
+    # two state banks and put them above HDFC Bank and SBI); banks are compared with banks on return on assets and net
+    # bad loans instead.
+    def _bank_of(s):
+        return ((s.get("check") or {}).get("bank") or {}) if s["symbol"] in banks else None
+
+    def _fin(s):
+        t = (industries.get(s["symbol"]) or s.get("sector") or "").lower()
+        return "financial" in t or "bank" in t
+
+    bank_roa = sorted(x for x in (value(by_sym[b], "roa") for b in banks if b in by_sym) if isinstance(x, (int, float)))
+    bank_nnpa = sorted(x for x in ((_bank_of(by_sym[b]) or {}).get("nnpa") for b in banks if b in by_sym) if isinstance(x, (int, float)))
+
+    def _in(arr, x):
+        import bisect
+        if not arr or not isinstance(x, (int, float)):
+            return None
+        lo, hi = bisect.bisect_left(arr, x), bisect.bisect_right(arr, x)
+        return _rnd((lo + (hi - lo) / 2) / len(arr) * 100)
+
     def factor(s, key):
         if key == "momentum":
             return mom_pct(moms.get(s["symbol"], {}).get("mom"))
+        fin = key == "quality" and _fin(s)
         xs = []
         for k, d in FACTORS[key]:
             v = value(s, k)
-            if v is None or (k == "fii_change_qoq" and not fii_ok(s)) or (k in POSITIVE_ONLY and v <= 0):
+            if v is None or (k == "fii_change_qoq" and not fii_ok(s)) or (k in POSITIVE_ONLY and v <= 0) or (fin and k in FIN_SKIP):
                 continue
             p = dist.pct(k, v)
             if p is not None:
                 xs.append(p if d > 0 else 100 - p)
-        need = max(2, math.ceil(len(BASE_INPUTS[key]) / 2))   # long-term inputs add to, never raise, the bar
+        bank = _bank_of(s) if key == "quality" else None
+        if bank is not None:
+            for p in (_in(bank_roa, value(s, "roa")), None if _in(bank_nnpa, bank.get("nnpa")) is None else 100 - _in(bank_nnpa, bank.get("nnpa"))):
+                if p is not None:
+                    xs.append(p)
+        need = 3 if fin else max(2, math.ceil(len(BASE_INPUTS[key]) / 2))   # long-term inputs add to, never raise, the bar
         return _rnd(sum(xs) / len(xs)) if len(xs) >= need else None
 
     # industry P/E medians
@@ -214,11 +279,13 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
     left_out = {"compounders": []}
     for sym, s in by_sym.items():
         v = lambda k, s=s: value(s, k)
-        rules = compounder_rules(v)
-        # Banks and financials: operating cash flow is not comparable, so that rule does not apply to them.
+        # Banks and financials: operating cash flow is not comparable, so that rule does not apply to them; banks
+        # are judged on bad loans and return on assets instead (3 Dec 2026).
         fin_ind = (industries.get(sym) or s.get("sector") or "").lower()
         is_fin = "financial" in fin_ind or "bank" in fin_ind
-        comp = all(rule(v) or (is_fin and "Operating cash" in name) for name, rule in rules)
+        bank = ((s.get("check") or {}).get("bank") or {}) if sym in banks else None
+        rules = compounder_rules(v, bank, is_fin)
+        comp = all(rule(v) for name, rule in rules)
         mb = mb_by_sym.get(sym) or {}
         style = "compounders" if comp else None          # Emerging removed 16 Nov 2026 (see the top of this file)
         if not style:
@@ -226,12 +293,17 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         turnover, mcap = v("avg_turnover_20d"), v("market_value_bucket")
         drop = ("too little data" if (s.get("testable") or 0) < 35 else
                 "hard to trade (under Rs 2 cr a day)" if (turnover < 2 if turnover is not None else not (mcap or 0) >= 1000) else
-                "promoter pledge over 5%" if (v("pledge_pct") or 0) > 5 else
-                "operating cash under 0.6x profit" if v("cfo_to_pat") is not None and v("cfo_to_pat") < 0.6 else None)
+                "promoter pledge over 10%" if (v("pledge_pct") or 0) > 10 else
+                "operating cash under 0.6x profit" if not is_fin and v("cfo_to_pat") is not None and v("cfo_to_pat") < 0.6 else None)
         if drop:
             left_out[style].append({"symbol": sym, "reason": drop})
             continue
-        f = {k: factor(s, k) for k in ("quality", "growth", "value", "momentum", "ownership")}
+        f = {k: factor(s, k) for k in ("quality", "steadiness", "growth", "value", "momentum", "ownership")}
+        # 3 Dec 2026: steadiness needs a real record. The source holds banks' profits only from about 2020, after the
+        # state banks' loss years, so six clean years read as "perfectly steady"; under 8 years it counts as average
+        short = v("profit_years_10y") is not None and v("profit_years_10y") < 8
+        if short and f["steadiness"] is not None:
+            f["steadiness"] = min(f["steadiness"], 50)
         m = moms.get(sym, {})
         ind = industries.get(sym) or s.get("sector") or ""
         pe, ipe = v("pe"), ind_pe.get(ind)
@@ -261,11 +333,17 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
             score_penalty = 0
         if suspect and f["growth"] is not None:
             f["growth"] = min(f["growth"], 50)
-        financial = "financial" in ind.lower() or "bank" in ind.lower()
-        if financial:
-            watch.append("Bank / financial: operating cash flow and net margin are not comparable with other companies; judge on asset quality and returns")
+        financial = is_fin
         w = WEIGHTS[style]
         score = sum(w[k] * (f[k] if f[k] is not None else 50) for k in w) - score_penalty
+        if short:
+            watch.append(f"Short record: profit figures for only {v('profit_years_10y'):.0f} of the last 10 years")
+        if (v("pledge_pct") or 0) > 0:
+            watch.append(f"Promoters have pledged {v('pledge_pct'):.1f}% of their shares")
+        worst = v("profit_worst_fall_10y")
+        if worst is not None and worst < -50:
+            score -= 6
+            watch.append(f"Cyclical: profit fell {-worst:.0f}% in one year within the last 10")
         if pe and pe > 0 and ipe and pe > 1.5 * ipe:
             score -= 6
             watch.append(f"P/E {pe:.1f}x against an industry median of {ipe:.1f}x")
@@ -287,9 +365,10 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         cands = []
         for k, label, fmt, b in WHY:
             x = v(k)
-            if x is None or (k in ("dii_change_qoq", "mf_schemes_added") and x <= 0) or (k == "profit_yoy" and x > 200):
+            if x is None or (k in ("dii_change_qoq", "mf_schemes_added") and x <= 0) or (k == "profit_yoy" and x > 200) \
+                    or (k == "profit_worst_fall_10y" and x < -10):
                 continue
-            if (suspect and k in ("rev_yoy", "profit_yoy")) or (financial and k in ("cfo_to_pat", "net_margin", "interest_cover")):
+            if (suspect and k in ("rev_yoy", "profit_yoy")) or (financial and k in FIN_SKIP):
                 continue
             p = dist.pct(k, x)
             if p is None:
@@ -298,6 +377,10 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
             if r >= 80:
                 cands.append((r, f"{label} {fmt(x)} - better than {r}% of the library"))
         why = [t for _, t in sorted(cands, reverse=True)[:4]]
+        if bank and bank.get("gnpa") is not None:
+            q = date.fromisoformat(bank["quarter"])
+            net = f" (net {bank['nnpa']:.2f}%)" if bank.get("nnpa") is not None else ""
+            why.insert(0, f"Bad loans {bank['gnpa']:.2f}% of loans{net}, {q.strftime('%b')} {q.year} quarter")
         if f["momentum"] is not None and f["momentum"] >= 80:
             why.append(f"Sustained momentum: 6-12 month trend, adjusted for volatility, better than {f['momentum']}% of the library")
         if m.get("above_50") and m.get("above_200") and m.get("off_high") is not None and m["off_high"] > -10:
@@ -313,16 +396,19 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
                       "No BharatStock results; figures from the company's NSE filing." if chk.get("status") == "nse_only" else
                       "No BharatStock results; figures from the company's BSE results." if chk.get("status") == "bse_only" else "")
         pools[style].append({"symbol": sym, "name": (names or {}).get(sym, ""), "figures": figs, "check_note": check_note,
-                             "industry": ind, "score": _rnd(score), "factors": f, "why": why,
+                             "industry": ind, "group": ((cls or {}).get(sym) or [None, None])[1] or ind,
+                             "score": _rnd(score), "factors": f, "why": why,
                              "watch": watch, "ret_1m": m.get("ret_1m"), "last": m.get("last"),
-                             "mcap": mcap, "pe": pe, "ret_12m": v("ret_12m")})
+                             "mcap": mcap, "pe": pe, "ret_12m": v("ret_12m"), "bank": bank or None})
 
     lists = {}
     for style, items in pools.items():
         items.sort(key=lambda x: -x["score"])
         per, chosen, held_back = {}, [], []
         for x in items:
-            key = x["industry"] or x["symbol"]
+            # 3 Dec 2026: the limit is per industry in BSE's finer classification (Banks, Capital Markets, Personal Care),
+            # not the 22 broad groups: "Financial Services" let a power exchange and one bank hold back HDFC Bank and SBI
+            key = x.get("group") or x["industry"] or x["symbol"]
             if per.get(key, 0) >= PER_INDUSTRY:
                 held_back.append(x)
                 continue
@@ -330,7 +416,11 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
             chosen.append(x)
         for i, x in enumerate(chosen, 1):
             x["rank"] = i
-        lists[style] = {"top": chosen[:LIST_SIZE], "ranked": len(items), "next": chosen[LIST_SIZE:LIST_SIZE + 12],
+        # 3 Dec 2026 (owner: show every company that passes, not only 8): every one, best first, in a short form
+        all_rows = [{"symbol": x["symbol"], "name": x["name"], "industry": x["industry"], "score": x["score"],
+                     "rank": x.get("rank"), "mcap": x["mcap"], "pe": x["pe"], "ret_12m": x["ret_12m"],
+                     "why": x["why"][:1], "watch": x["watch"][:1]} for x in items]
+        lists[style] = {"top": chosen[:LIST_SIZE], "ranked": len(items), "next": chosen[LIST_SIZE:LIST_SIZE + 12], "all": all_rows,
                         "industry_cap_held_back": [x["symbol"] for x in held_back[:20]],
                         "left_out": left_out[style]}
     return lists
@@ -426,8 +516,8 @@ def track(lists: dict, prices: dict, nifty: dict, today: date) -> dict:
     return out
 
 
-def publish(stocks, mb_by_sym, industries, prices, nifty, today, generated, names=None) -> dict:
-    lists = build(stocks, mb_by_sym, industries, prices, nifty, today, names)
+def publish(stocks, mb_by_sym, industries, prices, nifty, today, generated, names=None, cls=None) -> dict:
+    lists = build(stocks, mb_by_sym, industries, prices, nifty, today, names, cls)
     record = track(lists, prices, nifty, today)
     payload = {"generated": generated, "list_size": LIST_SIZE, "per_industry": PER_INDUSTRY, "core_weeks": CORE_WEEKS,
                "weights": WEIGHTS, "lists": lists, "track_record": record}

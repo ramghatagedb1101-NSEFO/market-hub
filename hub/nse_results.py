@@ -38,6 +38,7 @@ VERIFY_VERSION = 6       # 13 Nov 2026 (2nd): quarters tagged as year to date, f
 # 5 (13 Nov 2026): the quarter, not the year to date (re-checks every company once)
 RECHECK_ALL_FROM = 6     # a company last checked below this version is re-checked even if that check said "ok"
 # 4 (12 Oct 2026): level check, NSE-only figures, BSE fallback (standalone basis); non-matches re-checked once
+BANK_VERSION = 1         # 3 Dec 2026: banks' gross / net bad loans (% of loans) read from their own filing
 
 
 def _day(s):
@@ -114,7 +115,16 @@ def facts(url: str) -> dict:
         best = (m.group(1), None, read(m.group(1)))
     ctx, start, f = best
     d = days(start) if start else None
-    out = {"period": end, "start": start, **f,
+    # 3 Dec 2026: banks file their bad loans as a share of loans, in the standalone filing only (the consolidated one
+    # carries 0). Stated as a fraction (HDFC Bank Sep 2026: 0.0111 = 1.11%); a figure above 0.35 is taken as already
+    # a percentage (no bank has 35% bad loans).
+    g, n = _fact(t, ("PercentageOfGrossNpa",), ctx), _fact(t, ("PercentageOfNpa",), ctx)
+    npa = {}
+    if g:
+        k = 100 if g < 0.35 else 1
+        npa = {"gnpa": g * k, "nnpa": n * k if n is not None else None}
+    out = {"period": end, "start": start, **f, **npa,
+           "npa_tag": "PercentageOfGrossNpa" in t,
            "ytd": bool(d and d > 100),
            "paid_up": _fact(t, ("PaidUpValueOfEquityShareCapital",), m.group(1)),
            "face": _fact(t, ("FaceValueOfEquityShareCapital",), m.group(1))}
@@ -205,12 +215,24 @@ def verify(s, sym: str, bs: dict) -> dict:
                 key=lambda q: abs((latest - q).days - 365))
     f1 = quarter_facts(rows, latest, nature)
     f0 = quarter_facts(rows, ago_q, nature) if ago_q else {}
+    bank = None
+    if f1.get("npa_tag"):                       # a bank's filing: its bad loans, from the standalone filing if need be
+        fb = f1 if f1.get("gnpa") else {}
+        if not fb:
+            sp = _pick(rows, latest, "standalone")
+            fb = facts(sp["xbrl"]) if sp else {}
+        if fb.get("gnpa"):
+            bank = {"gnpa": round(fb["gnpa"], 2), "nnpa": None if fb.get("nnpa") is None else round(fb["nnpa"], 2),
+                    "quarter": latest.isoformat()}
     out = {"period": latest.isoformat(), "basis": nature, "nse": {"rev": f1.get("revenue"), "profit": f1.get("profit"), "eps": f1.get("eps"),
            "rev_year_ago": f0.get("revenue"), "profit_year_ago": f0.get("profit"), "eps_year_ago": f0.get("eps"),
            "shares": (f1["paid_up"] / f1["face"]) if f1.get("paid_up") and f1.get("face") else None},
            "nse_rev_yoy": _growth(f1.get("revenue"), f0.get("revenue")), "nse_profit_yoy": _growth(f1.get("profit"), f0.get("profit")),
            "nse_eps_yoy": _growth(f1.get("eps"), f0.get("eps")),
-           "bs_rev_yoy": bs.get("rev_yoy"), "bs_profit_yoy": bs.get("profit_yoy"), "bs_period": str(bs.get("_latest_period") or "")[:10]}
+           "bs_rev_yoy": bs.get("rev_yoy"), "bs_profit_yoy": bs.get("profit_yoy"), "bs_period": str(bs.get("_latest_period") or "")[:10],
+           "bank_v": BANK_VERSION}
+    if bank:
+        out["bank"] = bank
     rev, profit = f1.get("revenue"), f1.get("profit")
     out["nse_margin"] = profit / rev * 100 if rev and rev > 0 and profit is not None else None
     out["bs_margin"] = bs.get("net_margin")
