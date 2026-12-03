@@ -15,6 +15,10 @@ import requests
 def put(url: str, headers: dict, msg: dict, timeout: int = 120, keep_sha: bool = False, tries: int = 5):
     for attempt in range(tries):
         r = requests.put(url, headers=headers, json=msg, timeout=timeout)
+        # 3 Dec 2026: a 403 "secondary rate limit" (many saves in a short time) also failed a library batch; wait it out
+        if r.status_code in (403, 429) and "rate limit" in r.text.lower() and attempt < tries - 1:
+            time.sleep(int(r.headers.get("retry-after") or 60))
+            continue
         if r.status_code in (409, 422) and attempt < tries - 1:
             time.sleep(3 * (attempt + 1))
             got = requests.get(url, headers=headers, timeout=30)

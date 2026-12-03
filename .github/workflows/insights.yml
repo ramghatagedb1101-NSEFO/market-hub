@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read     # to see whether a stock-library batch is still running (wait step below)
 
 jobs:
   # 14 Nov 2026: GitHub started scheduled runs 6-9 hours late from 6 Nov. The trading machine starts this job on time
@@ -36,10 +37,13 @@ jobs:
     needs: gate
     if: ${{ !cancelled() && needs.gate.outputs.skip != 'yes' }}
     concurrency:                # on the job, not the workflow: a late schedule skipped above never touches it
-      group: library                 # never alongside the library run: both write the private site/ and state/ folders
+      # 3 Dec 2026: was the "library" group. GitHub keeps only ONE waiting job per group and cancels the older one, so
+      # each chained library batch knocked the waiting 08:05 build out and the gainers / losers kept Tue 1 Dec's prices
+      # all of Thu 3 Dec. Its own group now, and the first step waits for a running library batch instead.
+      group: insights
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -47,6 +51,16 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Wait for a running stock-library batch (it brings the day's prices and writes the same folders)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 90); do
+            n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow library.yml -L 10 --json status --jq '[.[]|select(.status!="completed")]|length' || echo 0)
+            [ "$n" = "0" ] && exit 0
+            echo "stock-library batch still running ($n); waiting"; sleep 30
+          done
+          echo "::warning title=insights::stock-library batches still running after 45 minutes; building with the prices saved so far"
       - name: Restore the daily price files
         uses: actions/cache/restore@v4
         with:

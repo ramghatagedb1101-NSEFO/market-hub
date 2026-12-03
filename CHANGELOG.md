@@ -2,6 +2,15 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~13:00 IST: gainers and losers showed Tue 1 Dec all of Thu 3 Dec
+- Owner asked to check the weekly / monthly gainers and losers. They were a day old (session 1 Dec, not 2 Dec): the
+  08:05 IST insights build waits in the same GitHub queue as the stock-library batches, GitHub keeps only one waiting
+  job per queue and cancels the older, and the chained library batches started that morning knocked it out.
+- `insights.yml` now has its own queue and first waits (up to 45 minutes) for any running library batch, which also
+  brings the day's prices. Re-run by hand at ~13:00 IST.
+- A library batch failed with 403 on saving library.json after many saves in a short time; `hub/gh_put.py` now waits
+  out GitHub's rate limit (403 / 429 saying "rate limit") and retries.
+
 ## Thu 3 Dec 2026, ~12:00 IST: every published line checked before it reaches the phone
 - Owner, 3 Dec: "we cant keep fixing things for each stock separately. the reason for the mistakes need to be
   corrected." Cause: each reason line had its own number format and nothing read the finished text; the review looked
