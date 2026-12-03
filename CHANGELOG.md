@@ -2,6 +2,22 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~12:00 IST: every published line checked before it reaches the phone
+- Owner, 3 Dec: "we cant keep fixing things for each stock separately. the reason for the mistakes need to be
+  corrected." Cause: each reason line had its own number format and nothing read the finished text; the review looked
+  at the top 8 only. Three slips reached the phone one after another ("0.0% pledged", "-0%", "within -0% of its 52-week
+  high").
+- New `hub/text_check.py`, run by `hub/site_data.push` on every file the phone and dashboard read (the one route all of
+  them take): a signed zero ("-0%", "+0 pts") is repaired on the way; a missing value printed as a word (nan, None,
+  undefined), "+-", a yyyy-mm-dd date inside a sentence, or the same line twice in one list shows as a warning on the
+  run. Company filing text (NSE's own words) is left alone.
+- Its first pass over all live files found three more, now fixed at the source: shortlist "quarter to 2026-09-30" ->
+  "Sep 2026 quarter"; the autopilot's reason "evening of 2026-12-02: made 34941 per lot" -> "evening of Wed 2 Dec 2026:
+  made ₹34,941 per lot" (`trader/autopilot.py`; on the trading machine after today's close); a company in two NSE
+  series showed "ASM long-term (Stage I)" twice (`hub/insights.py`).
+- Not covered: text the dashboard and phone pages compose themselves in the browser; those stay under the audit rule
+  (CLAUDE.md, every row).
+
 ## Thu 3 Dec 2026, ~09:50 IST: worst-year profit line in words
 - The phone showed "Worst yearly profit change in 10 years -0%" (Capri Global) and "+17%" (Caplin Point). Now "Profit
   rose every year for the last 10 years" or "Profit never fell more than 6% in a year over the last 10 years"

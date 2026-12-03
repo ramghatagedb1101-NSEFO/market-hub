@@ -130,6 +130,11 @@ business; the chart's range buttons did nothing before the Kite login). Every au
   (`bt-worker-setup.yml -f log_only=true -f journal_day=YYYY-MM-DD`) and confirm the autopilot readings move (regime not
   null, a non-zero move since the open, a gap value), and after every change to the program, every restart and every
   autopilot day until it has traded, read the next session's journal by 11:00. "Alive" is not "seeing prices".
+- (owner, 3 Dec 2026: "we cant keep fixing things for each stock separately") reads EVERY row a change publishes, not the
+  top few: run `python -m hub.text_check <files>` on the live `site/*.json` (pull them with `gh api`) after any change
+  to wording or figures, and fix the cause in the code that writes the line, never one company's text. The same check
+  runs on every publish (`hub/site_data.push`): signed zeros are repaired on the way; other findings show as warnings
+  on the run, which the session reads after each run it starts.
 - looks at every list as it will be after months of use (logs, histories): one line on the page, the rest behind "See all".
 - applies every style or wording fix to all its siblings on the dashboard AND the phone in the same change (the blue
   active switch was fixed on one switch while a dozen others kept the old look).

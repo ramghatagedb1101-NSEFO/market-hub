@@ -394,7 +394,12 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         if pe and pe > 0 and ipe and pe < 0.8 * ipe:
             why.append(f"Valued below its industry: P/E {pe:.1f}x against a median of {ipe:.1f}x")
         if chk.get("status") == "ok":
-            why.append(f"Results confirmed against the company's NSE filing (quarter to {chk.get('period')})")
+            try:
+                pq = date.fromisoformat(str(chk.get("period")))
+                pq = f"{pq.strftime('%b')} {pq.year} quarter"
+            except ValueError:
+                pq = "latest quarter"
+            why.append(f"Results confirmed against the company's NSE filing ({pq})")
         figs = {k: v(k) for k in FIGURES if v(k) is not None and (k != "fii_holding" or fii_ok(s))}
         check_note = ("Results match the company's NSE filing." if chk.get("status") == "ok" else
                       "BharatStock disagreed with the NSE filing; NSE figures used." if chk.get("status") == "mismatch" else

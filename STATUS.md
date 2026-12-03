@@ -3,6 +3,10 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Thu 3 Dec 2026: text check on every publish
+- `hub/text_check.py` runs inside `hub/site_data.push`; read the "text check" warnings on each library / daily run.
+- Trading machine: pull and restart after 15:30 IST today for the autopilot wording (`trader/autopilot.py`).
+
 ## Thu 3 Dec 2026: Compounders list reworked (steadiness, banks, lenders, pledge, See all)
 - Every company's annual results are re-read once from the next library run (ANN_VERSION 2): check the run's log that
   `ann` pending falls to 0 over a day or two and BharatStock use stays under budget.

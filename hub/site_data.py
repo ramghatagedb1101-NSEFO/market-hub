@@ -37,7 +37,7 @@ from datetime import datetime
 
 import requests
 
-from . import config
+from . import config, text_check
 
 PRIVATE_REPO = "ramghatagedb1101-NSEFO/market-hub-private"
 BRANCH = "main"
@@ -129,6 +129,9 @@ def push(message=None) -> dict:
     for folder in FOLDERS:
         for p in _local_files(folder):
             data = p.read_bytes()
+            # 3 Dec 2026: every line the phone / dashboard shows is checked here, the one door all of it goes through
+            data, repairs, problems = text_check.clean_bytes(p.name, data)
+            text_check.report(p.name, repairs, problems)
             key = f"{folder['remote']}/{p.name}"
             sha = blob_sha(data)
             if pulled.get(key) == sha:

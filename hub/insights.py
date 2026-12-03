@@ -122,7 +122,8 @@ def risk_lists(n: Nse) -> dict:
         parts = [p.strip() for p in line.split(",")]
         if len(parts) >= 2 and parts[1]:
             out.setdefault(parts[1], []).append("F&O ban")
-    return out
+    # 3 Dec 2026: NSE lists a company twice when it is in two series (EQ and BE); show each label once
+    return {k: list(dict.fromkeys(v)) for k, v in out.items()}
 
 
 def _norm(name: str) -> str:

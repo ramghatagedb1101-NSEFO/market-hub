@@ -151,5 +151,16 @@ def match_choice(b: dict, today: date, gap: float | None = None) -> tuple[dict |
         return None, (f"market match: NIFTY opened {gap:+.2f}% from yesterday's close (big gap, {GAP_SKIP}% or more); "
                       "the pick sits today out")
     item = dict(item, id=item.get("id") or "m_" + str(p.get("key")), name=item.get("name") or p.get("name"))
-    return item, (f"matches today's market (evening of {p.get('asof')}): made {p.get('total')} per lot in the 30 days after "
+    # 3 Dec 2026: "evening of 2026-12-02: made 34941 per lot" -> "evening of Wed 2 Dec 2026: made ₹34,941 per lot"
+    try:
+        d = date.fromisoformat(str(p.get("asof"))[:10])
+        when = f"{d.strftime('%a')} {d.day} {d.strftime('%b')} {d.year}"
+    except ValueError:
+        when = "the last evening run"
+    try:
+        tot = float(p.get("total"))
+        made = ("made" if tot >= 0 else "lost") + f" ₹{abs(tot):,.0f}"
+    except (TypeError, ValueError):
+        made = "made money"
+    return item, (f"matches today's market (evening of {when}): {made} per lot in the 30 days after "
                   f"{p.get('won')} of 5 similar stretches")
