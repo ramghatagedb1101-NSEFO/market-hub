@@ -2,6 +2,10 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~08:40 IST: pledge note wording
+- The first live run showed "Promoters have pledged 0.0% of their shares" for Cholamandalam Financial Holdings (a pledge
+  under 0.05%). Now reads "under 0.1%" (`hub/shortlist.py`). The note still shows for any pledge.
+
 ## Thu 3 Dec 2026, ~07:30 IST: Compounders list ranks steady growers first; banks judged as banks; every company that passes shown
 - Owner, 3 Dec: "same 5-10 stocks, no logic why these names". Checked: the top 8 were led by Great Eastern Shipping,
   Indian Oil, National Aluminium and Shipping Corp, cyclicals that pass "profit grew 12% a year over 5 years" from a bad
