@@ -371,6 +371,8 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
             if x is None or (k in ("dii_change_qoq", "mf_schemes_added") and x <= 0) or (k == "profit_yoy" and x > 200) \
                     or (k == "profit_worst_fall_10y" and x < -10):
                 continue
+            if k == "profit_up_share_10y" and (v("profit_worst_fall_10y") or -1) >= 0:
+                continue   # "rose every year" already says it
             if (suspect and k in ("rev_yoy", "profit_yoy")) or (financial and k in FIN_SKIP):
                 continue
             p = dist.pct(k, x)
@@ -387,7 +389,8 @@ def build(stocks: list[dict], mb_by_sym: dict, industries: dict, prices: dict, n
         if f["momentum"] is not None and f["momentum"] >= 80:
             why.append(f"Sustained momentum: 6-12 month trend, adjusted for volatility, better than {f['momentum']}% of the library")
         if m.get("above_50") and m.get("above_200") and m.get("off_high") is not None and m["off_high"] > -10:
-            why.append(f"Trend intact: above its 50- and 200-day averages, within {-m['off_high']:.0f}% of its 52-week high")
+            off = _rnd(-m['off_high'])
+            why.append("Trend intact: above its 50- and 200-day averages, " + ("at its 52-week high" if off <= 0 else f"within {off}% of its 52-week high"))
         if pe and pe > 0 and ipe and pe < 0.8 * ipe:
             why.append(f"Valued below its industry: P/E {pe:.1f}x against a median of {ipe:.1f}x")
         if chk.get("status") == "ok":

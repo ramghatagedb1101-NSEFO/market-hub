@@ -6,6 +6,8 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
 - The phone showed "Worst yearly profit change in 10 years -0%" (Capri Global) and "+17%" (Caplin Point). Now "Profit
   rose every year for the last 10 years" or "Profit never fell more than 6% in a year over the last 10 years"
   (`hub/shortlist.py` WHY). Wording only.
+- Same check on the rest of the list: "Profit grew in 100% of the last 10 years" no longer repeats "rose every year"
+  beside it, and "within -0% of its 52-week high" (HAL) reads "at its 52-week high".
 
 ## Thu 3 Dec 2026, ~08:40 IST: pledge note wording
 - The first live run showed "Promoters have pledged 0.0% of their shares" for Cholamandalam Financial Holdings (a pledge
