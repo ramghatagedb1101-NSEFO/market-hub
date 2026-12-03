@@ -2,6 +2,16 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~23:45 IST: IPOs said "No issues open or announced" because NSE did not answer
+- Owner: "why does it say no issues open or announced?" The list was empty, even "listed in the last year". NSE
+  refused the 16:40 IST rebuild; `hub/insights.py`'s NSE reader returned nothing on a refusal, the IPO step read that
+  as "no IPOs", logged "ok" and replaced the morning's list. The same could empty the ASM / GSM labels, the results
+  calendar and filings (price bands and corporate actions failed the same evening, visibly).
+- Cause fixed once: the reader now treats no answer as a failure; each of these lists keeps its last good copy when
+  NSE does not answer (`prev`, the last published file), and the run log says "kept the last good copy". An IPO list
+  with no listings in a year is refused as not real. The IPO page (phone and dashboard) shows when NSE's lists were
+  read ("As of 08:05 IST · Fri 4 Dec 2026"). Phone cache market-hub-v89.
+
 ## Thu 3 Dec 2026, ~23:15 IST: touch a chart to read it
 - Owner: "and touch and read to graphs".
 - Phone company chart: touch or drag sideways to read the price at that point, with its change since the chart's first

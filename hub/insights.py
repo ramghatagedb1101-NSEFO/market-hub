@@ -90,7 +90,11 @@ class Nse:
             except (requests.RequestException, ValueError):
                 pass
             time.sleep(2 * (attempt + 1))
-        return None
+        # 3 Dec 2026: no answer is a failure, not "nothing to show". Returning None made every caller read it as an empty
+        # list: IPOs showed "No issues open or announced" (and no listings in a year) after NSE refused the 16:40 run,
+        # and the ASM / GSM labels, results calendar and filings could vanish the same way. The step now fails and keeps
+        # its last good copy.
+        raise RuntimeError("NSE did not answer: " + url.split("/api/")[-1][:60])
 
     def text(self, url):
         try:
@@ -745,7 +749,9 @@ def ipos(n: Nse, prices: dict, today: date) -> dict:
     order = {"open": 0, "upcoming": 1, "closed": 2}
     live = sorted((r for r in out.values() if r["st"] != "listed"), key=lambda r: (order[r["st"]], r.get("c") or ""))
     listed = sorted((r for r in out.values() if r["st"] == "listed"), key=lambda r: r["l"], reverse=True)
-    return {"rows": live + listed}
+    if not listed:
+        raise ValueError("NSE's past-issues list came back empty")   # a year with no listings is not real
+    return {"rows": live + listed, "at": datetime.now(config.IST).strftime("%Y-%m-%dT%H:%M")}
 
 
 def circuits(n: Nse) -> dict:
@@ -993,6 +999,11 @@ def main() -> dict:
 
     n = Nse()
     log = {}
+    # 3 Dec 2026: the last published copy, so a list NSE does not answer for keeps its last good rows (with their date)
+    try:
+        prev = json.loads(OUT_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = {}
 
     def step(name, fn, default):
         try:
@@ -1000,12 +1011,12 @@ def main() -> dict:
             log[name] = "ok"
             return v
         except Exception as e:                       # one source failing never stops the others
-            log[name] = "failed: " + str(e)[:100]
+            log[name] = "failed: " + str(e)[:100] + (" (kept the last good copy)" if default else "")
             return default
     risk = step("risk", lambda: risk_lists(n), st.get("risk") or {})
     pledge = step("pledge", lambda: pledges(n, today, names, st.get("pledge") or {}), st.get("pledge") or {})
-    cal = step("calendar", lambda: calendar(n, today), [])
-    fil = step("filings", lambda: filings(n, today), [])
+    cal = step("calendar", lambda: calendar(n, today), prev.get("calendar") or [])
+    fil = step("filings", lambda: filings(n, today), prev.get("filings") or [])
     ins = step("insider", lambda: insider(followed, today), st.get("insider") or {})
     pos = step("positions", lambda: positions(n, today, st.get("positions") or {}), st.get("positions") or {})
 
@@ -1030,9 +1041,9 @@ def main() -> dict:
     ix_store = step("index_closes", lambda: index_closes(n, [d for d in cal_days if d >= first_day], ix_store)[0], ix_store)
     ix_members = step("index_members", lambda: index_members(n, ix_members, today), ix_members)
     idx = step("indices", lambda: indices(ix_store, ix_members, (mov or {}).get("since") or {}, (mov or {}).get("session")), {})
-    ipo = step("ipos", lambda: ipos(n, prices, today), {})
-    circ = step("circuits", lambda: circuits(n), {})
-    cact = step("corp_actions", lambda: corp_actions(n, today), [])
+    ipo = step("ipos", lambda: ipos(n, prices, today), prev.get("ipos") or {})
+    circ = step("circuits", lambda: circuits(n), prev.get("circuits") or {})
+    cact = step("corp_actions", lambda: corp_actions(n, today), prev.get("corp_actions") or [])
     season = step("results_season", lambda: results_season(stocks, size_cuts(stocks), lib.get("cls") or {},
                                                            (mov or {}).get("sectors") or [], cal), {})
     stars = step("superstars", lambda: superstars(lib), [])

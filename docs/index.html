@@ -1201,7 +1201,7 @@
       : mkList(listed, 15, r => `<div class="sr" onclick="openStock('${esc(r.s)}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r.n || r.s)}</div><div class="s2">Listed ${esc(dayTxt(parseDay(r.l)))} · issue ${r.ip ? "₹" + f(r.ip) : "–"} · first day${vs(r.fc, r.ip) || " –"}</div></div>
           <div style="text-align:right"><b style="font:600 13px var(--mono)">${r.px ? vs(r.px, r.ip) : "–"}</b><div class="s2" style="font-family:var(--mono)">${r.px ? "₹" + f(r.px, 2) : ""}</div></div></div>`);
     return mkSeg("ipo", [["live", `Open and coming · ${live.length}`], ["listed", `Listed · ${listed.length}`]]) + mkSeg("ipos", [["main", "Main board"], ["sme", "Small (SME)"]]) + body +
-      `<div class="foot">${MK.ipo === "live" ? "NSE's issue lists. Bid: times the shares on offer." : "Change against the issue price (the top of the price band where NSE prints no final price). NSE closes."}</div>`;
+      `<div class="foot">${P.at ? "As of " + esc(String(P.at).slice(11, 16)) + " IST · " + esc(dayTxt(parseDay(P.at))) + ". " : ""}${MK.ipo === "live" ? "NSE's issue lists. Bid: times the shares on offer." : "Change against the issue price (the top of the price band where NSE prints no final price). NSE closes."}</div>`;
   }
   function actionsHtml_(I){
     const A = I.corp_actions;

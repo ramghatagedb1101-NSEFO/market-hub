@@ -1404,7 +1404,8 @@ function pageIpos(){
           '<td class="num">' + (r.fc ? '₹' + num(r.fc, 2) + vs(r.fc, r.ip) : '–') + '</td><td class="num">' + (r.px ? '₹' + num(r.px, 2) + vs(r.px, r.ip) : '–') + '</td></tr>').join('') ||
           '<tr><td colspan="5" class="empty">None listed in the last year.</td></tr>')) +
     '</tbody></table></div></div>' + (IPO_V === 'listed' ? mkMore(listed.length, 40) : '') +
-    mkFoot(IPO_V === 'live' ? 'NSE\'s issue lists · subscribed: times the shares on offer that were bid for' : 'Issue price: the top of the price band where NSE prints no final price · % against the issue price · NSE closes');
+    mkFoot((P.at ? 'As of ' + esc(String(P.at).slice(11, 16)) + ' IST · ' + esc(bDay(dayOf(P.at))) + ' · ' : '') +   // 3 Dec 2026: when NSE's lists were read
+      (IPO_V === 'live' ? 'NSE\'s issue lists · subscribed: times the shares on offer that were bid for' : 'Issue price: the top of the price band where NSE prints no final price · % against the issue price · NSE closes'));
 }
 
 // Corporate actions: every company's dividends, splits, bonuses, rights and buybacks by ex-date.
