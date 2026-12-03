@@ -127,6 +127,17 @@ def institutional_from_text(text: str) -> dict:
     dii = pct("InstitutionsDomestic_ContextI")
     if dii is not None:
         out["dii_holding"] = dii
+    # 3 Dec 2026: the company's total share count (all categories, incl. shares behind ADRs / GDRs), for a market value
+    # where the paid source has no results (Abbott India, Bajaj Holdings, Go Digit... had no size group or market value)
+    for ctxname in ("ShareholdingPattern_ContextI", "ShareholdingPatternI"):
+        n = _xbrl_fact(text, "NumberOfShares", ctxname)
+        if n not in (None, ""):
+            try:
+                if float(n) > 0:
+                    out["_total_shares"] = float(n)
+                    break
+            except ValueError:
+                pass
     pledged_flag = _xbrl_fact(text, "WhetherAnySharesHeldByPromotersAreEncumberedUnderPledgedForPromoterAndPromoterGroup", "MainI")
     if pledged_flag is not None:
         if pledged_flag.lower() == "false":

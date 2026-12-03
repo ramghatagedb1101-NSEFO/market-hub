@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 3 Dec 2026, ~17:00 IST: market value for companies the paid source gives no share count for
+- Found checking Gainers and losers: 102 companies sat in no size group (Abbott India, Bajaj Holdings, Bayer CropScience,
+  Go Digit, Canara HSBC Life among them) and had no market value or P/E on their pages; 113 in the library. Market value
+  needs a share count, taken only from the paid source's results, which these companies lack.
+- `hub/shareholding.py` now reads the total share count from the NSE shareholding filing the library already downloads
+  (tested on GitHub against real filings: Reliance 1,353 crore shares, HDFC Bank 1,542 crore, Abbott India 2.12 crore);
+  `hub/library.py` uses it for market value when the paid count is missing (splits and bonuses since applied), and
+  re-reads the filing once for those companies (`SHARES_VERSION`, free NSE requests).
+- Also found: NSE's shareholding list stops in 2018 for Abbott India and Bayer CropScience. A filing over 400 days old
+  now gives the share count only; its holdings are never shown as today's.
+- P/E for these companies still needs earnings per share from a source we have; not in this change.
+
 ## Thu 3 Dec 2026, ~13:00 IST: gainers and losers showed Tue 1 Dec all of Thu 3 Dec
 - Owner asked to check the weekly / monthly gainers and losers. They were a day old (session 1 Dec, not 2 Dec): the
   08:05 IST insights build waits in the same GitHub queue as the stock-library batches, GitHub keeps only one waiting

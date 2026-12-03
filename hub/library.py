@@ -768,6 +768,7 @@ def merge_and_write_multibagger(mb_stocks: list[dict], prior_mb: dict, mb_failur
     return len(merged)
 
 
+SHARES_VERSION = 1   # 3 Dec 2026: shareholding filings also give the total share count (`_total_shares`)
 SHP_VERSION = 3   # 3 (26 Oct 2026): re-read every company's filings after the percent-scale fix in shareholding.py
 VAL_VERSION = 3   # 2 (13 Nov 2026): last-four-quarters profit stored beside EPS, for the P/E check; 3 (16 Nov 2026): ROE and ROCE on
                   # the last four quarters, not the latest x 4; every company re-fetched once each time (~2,600 of the 9,000 a day)
@@ -986,6 +987,9 @@ def needs(c: dict, mb_row: dict | None, today: date, bank: bool = False) -> list
         if versions and stage == "ann" and (s.get("lv") or 0) < ANN_VERSION:
             return True
         if stage == "shp" and (s.get("v") or 0) < SHP_VERSION:
+            return True
+        # 3 Dec 2026: no share count from the paid source -> read the shareholding filing once for its total share count
+        if stage == "shp" and (s.get("sv") or 0) < SHARES_VERSION and not ((c.get("basis") or {}).get("val") or {}).get("shares"):
             return True
         if stage == "fin" and (s.get("vv") or 0) < VAL_VERSION:
             return True
@@ -1251,6 +1255,21 @@ def refresh_shareholding(sym: str, c: dict, ctx: dict) -> None:
     except Exception:
         ctx["nse"] = s = shp.session()     # one retry with fresh cookies
         records = shp.fetch(s, sym)
+    # 3 Dec 2026: NSE's list stops in 2018 for some companies (Abbott India, Bayer CropScience). Such an old filing gives
+    # the share count only (splits / bonuses since are applied); its holdings are never shown as today's.
+    if records and (ctx["today"] - records[0]["date"]).days > 400:
+        inst_vals = {}
+        try:
+            n = shp.institutional_from_text(shp.fetch_xbrl_text(records[0]["xbrl"])).get("_total_shares")
+            if n:
+                inst_vals = {"_total_shares": n, "_shares_date": records[0]["date"].isoformat()}
+        except Exception:
+            pass
+        c["basis"]["inst"] = inst_vals
+        src = c["src"].setdefault("shp", {})
+        src["quarter"] = None
+        src["v"], src["sv"] = SHP_VERSION, SHARES_VERSION
+        return
     inst_vals = shp.values(records)
     targets = shp.institutional_targets(records)
     texts = {}
@@ -1305,6 +1324,9 @@ def refresh_shareholding(sym: str, c: dict, ctx: dict) -> None:
     src = c["src"].setdefault("shp", {})
     src["quarter"] = records[0]["date"].isoformat() if records else None
     src["v"] = SHP_VERSION
+    src["sv"] = SHARES_VERSION
+    if records and "_total_shares" in inst_vals:
+        inst_vals["_shares_date"] = records[0]["date"].isoformat()
 
 
 def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tuple[dict, list | None]:
@@ -1341,11 +1363,16 @@ def company_values(sym: str, c: dict, ctx: dict, prior_entry: dict | None) -> tu
         last = series[-1][1]
     else:
         values.update(_cells_of(prior_entry, PRICE_KEYS))     # no price file today: keep the last figures
-    if b.get("val") and last:
+    inst_b = b.get("inst") or {}
+    if b.get("val") and b["val"].get("shares") and last:
         values.update(valuation_from_basis(b["val"], last, shares_after((b.get("fin") or {}).get("_latest_period"),
                                                                         ctx.get("factors", {}).get(sym))))
     else:
         values.update(b.get("val_cells") or _cells_of(prior_entry, VAL_KEYS))
+        # 3 Dec 2026: no share count from the paid source -> market value from the shareholding filing's total share count
+        if inst_b.get("_total_shares") and last:
+            values.update(valuation_from_basis({"shares": inst_b["_total_shares"]}, last,
+                                               shares_after(inst_b.get("_shares_date"), ctx.get("factors", {}).get(sym))))
     inst = b.get("inst") or {}
     values.update({k: v for k, v in inst.items() if not k.startswith("_")})
     if "_matched_latest" in inst:
