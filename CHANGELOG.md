@@ -14,6 +14,10 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
   none from the paid source or NSE's shareholding list. Checked: Reliance 1,353 crore shares (same as its NSE filing),
   Goodyear 2.31 crore, Hawkins Cookers 52.9 lakh, Elantas Beck 79.3 lakh, Abbott India 2.12 crore. `SHARES_VERSION` 2
   re-reads the 113 companies without a paid count once. METHOD.md updated first (369e1ae).
+- Correction (found after the 22:00 run filled nothing): the 53 companies are not missing from NSE's shareholding list,
+  as said at 17:30; NSE refuses their request (403) every time. The re-read stopped at that refusal before reaching
+  BSE. `refresh_shareholding` now takes BSE's count when NSE refuses, keeping the error so NSE is tried again for the
+  holdings. They are due again on the Fri 4 Dec 2026 06:15 run.
 
 ## Thu 3 Dec 2026, ~18:00 IST: day and week charts on the phone
 - Owner: "in the charts on the phone, why i am unable to see day and week charts?" The phone's company chart offered only

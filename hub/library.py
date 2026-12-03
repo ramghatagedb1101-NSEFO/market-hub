@@ -1254,7 +1254,17 @@ def refresh_shareholding(sym: str, c: dict, ctx: dict) -> None:
         records = shp.fetch(s, sym)
     except Exception:
         ctx["nse"] = s = shp.session()     # one retry with fresh cookies
-        records = shp.fetch(s, sym)
+        try:
+            records = shp.fetch(s, sym)
+        except Exception:
+            # 3 Dec 2026: NSE refuses some companies every time (403 for Goodyear, Hawkins Cookers... 64 on 3 Dec): their
+            # share count still comes from BSE; the stage keeps its error and retries NSE for the holdings
+            inst_vals = dict(c["basis"].get("inst") or {})
+            _bse_shares(sym, c, inst_vals, ctx)
+            if inst_vals.get("_total_shares"):
+                c["basis"]["inst"] = inst_vals
+                c["src"].setdefault("shp", {})["sv"] = SHARES_VERSION
+            raise
     # 3 Dec 2026: NSE's list stops in 2018 for some companies (Abbott India, Bayer CropScience). Such an old filing gives
     # the share count only (splits / bonuses since are applied); its holdings are never shown as today's.
     if records and (ctx["today"] - records[0]["date"]).days > 400:
