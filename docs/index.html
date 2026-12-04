@@ -2618,7 +2618,17 @@
     else liveTick();
   }
   if (SESSION) start(); else { showGate(); ticking = true; liveTick(); setInterval(politeTick, 60000); }
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  // 4 Dec 2026 (owner: "i did not see any alert", on a phone that had kept the morning's copy open): an app left open in
+  // the background never loaded the new version. Coming back to the front now asks for a newer version, and when one has
+  // been installed the page reloads itself (the first install, with no earlier version, does not reload).
+  if ("serviceWorker" in navigator) {
+    const hadSw = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").then(reg => document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") reg.update().catch(() => {});
+    })).catch(() => {});
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSw && !reloaded) { reloaded = true; location.reload(); } });
+  }
   // Handlers used by inline onclick attributes in the Ideas, Today and stock-sheet markup.
   Object.assign(window, { evShow, openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, slAll, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
                           openSearch, closeSearch, drawSearch, sxToggle, setResMode, refreshSummary });

@@ -2,6 +2,13 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~20:15 IST: the phone app updates itself when it comes back to the front
+- Owner: "i did not see any alert". The live app showed the card on a fresh open (checked in the owner's Chrome, 20:10
+  IST), but a phone that keeps the app open in the background never loaded the new version: it ran the morning's copy,
+  which hid the day's alert after 15:30. Now, coming back to the front asks for a newer version and the page reloads
+  itself when one is installed (`controllerchange`; not on the first install). Phone v96. A phone still on an older copy
+  needs one full close and reopen to get this.
+
 ## Fri 4 Dec 2026, ~13:00 IST: "Today in the market" every day; US Fed, US inflation and US jobs dates
 - Owner: "add fed decisions also, anything that impacts markets for sure" and "daily give alerts something or the other
   will be there". The full-screen alert is now a daily card: the big event as the headline (RBI, Fed, Budget,
