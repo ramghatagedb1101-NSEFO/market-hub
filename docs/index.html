@@ -1121,11 +1121,11 @@
         <div style="width:${up + dn ? 100 * up / (up + dn) : 50}%;background:var(--grn)"></div><div style="flex:1;background:var(--red)"></div></div>
       <div class="mut" style="font-size:11.5px;margin-top:4px;display:flex;justify-content:space-between"><span><b class="up">${f(up)} up</b> · <b class="dn">${f(dn)} down</b></span>${nf != null ? `<span>NIFTY <b class="${cls(nf)}">${pct(nf, 1)}</b></span>` : ""}</div></div>`;
     // 4 Dec 2026 (owner): sector, market value and the last four quarters' revenue and profit on every row
-    const ix = k => M.cols.indexOf(k), sgn = v => v == null ? "–" : v < 0 ? "−" + crore(-v) : crore(v);
-    const row = r => { const tg = mvTags(r, since), sec = (M.sectors || [])[r[11]], mc = r[ix("mc")], rv = r[ix("rv")], pf = r[ix("pf")];
+    MKF = M; const ix = k => M.cols.indexOf(k);
+    const row = r => { const tg = mvTags(r, since), sec = (M.sectors || [])[r[11]];
       return `<div class="sr" onclick="openStock('${esc(r[0])}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}${mine.has(r[0]) ? ' <span class="tag g">★</span>' : ""}</div>
       <div class="s2">${esc(nameOf(r[0]))}${sec ? " · " + esc(sec) : ""}${tg.length ? " · " + tg.map(esc).join(" · ") : ""}</div>
-      ${ix("mc") >= 0 ? `<div class="s2"><span style="white-space:nowrap">Mkt cap <b>${crore(mc)}</b></span> · <span style="white-space:nowrap">Revenue <b>${crore(rv)}</b></span> · <span style="white-space:nowrap">Profit <b class="${pf < 0 ? "dn" : ""}">${sgn(pf)}</b></span></div>` : ""}</div>
+      ${finLine(mkFin(r[0]))}</div>
       <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">₹${f(r[7], 2)}</div></div></div>`; };
     const shown = MV.all ? rows : rows.slice(0, 10);
     const secSel = `<select class="sq" style="height:32px;font-size:12px;margin:0 0 10px;width:100%" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
@@ -1151,21 +1151,33 @@
   const mkEmpty = t => `<div class="panel"><div class="pb mut">${t}</div></div>`;
   const mkList = (rows, cap, row) => (rows.length ? `<div class="panel"><div class="pb">${(MV.all ? rows : rows.slice(0, cap)).map(row).join("")}</div></div>` : mkEmpty("None in this group.")) +
     (!MV.all && rows.length > cap ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "");
-  const mkRow = (sym, sub, right, right2, mine) => `<div class="sr" onclick="openStock('${esc(sym)}')"><div style="min-width:0;flex:1"><div class="s1">${esc(sym)}${mine && mine.has(sym) ? ' <span class="tag g">★</span>' : ""}</div>
-      <div class="s2">${sub}</div></div><div style="text-align:right">${right}<div class="s2" style="font-family:var(--mono)">${right2}</div></div></div>`;
+  // 4 Dec 2026 (owner: "same for 52w high/low and other tabs like most active, circuits"): every Market list row shows
+  // the company's sector, market value and the last four quarters' revenue and profit, from the Gainers and losers rows.
+  let MKF = null;
+  function mkFin(sym){
+    const M = MKF; if (!M || !M.rows || M.cols.indexOf("mc") < 0) return null;
+    if (!M._by) M._by = Object.fromEntries(M.rows.map(r => [r[0], r]));
+    const r = M._by[sym], ix = k => M.cols.indexOf(k);
+    return r ? { sec: (M.sectors || [])[r[11]] || "", mc: r[ix("mc")], rv: r[ix("rv")], pf: r[ix("pf")] } : null;
+  }
+  const finLine = x => { if (!x) return ""; const sgn = v => v == null ? "–" : v < 0 ? "−" + crore(-v) : crore(v);
+    return `<div class="s2"><span style="white-space:nowrap">Mkt cap <b>${crore(x.mc)}</b></span> · <span style="white-space:nowrap">Revenue <b>${crore(x.rv)}</b></span> · <span style="white-space:nowrap">Profit <b class="${x.pf < 0 ? "dn" : ""}">${sgn(x.pf)}</b></span></div>`; };
+  const mkRow = (sym, sub, right, right2, mine) => { const x = mkFin(sym);
+    return `<div class="sr" onclick="openStock('${esc(sym)}')"><div style="min-width:0;flex:1"><div class="s1">${esc(sym)}${mine && mine.has(sym) ? ' <span class="tag g">★</span>' : ""}</div>
+      <div class="s2">${x && x.sec ? (sub.startsWith(esc(nameOf(sym))) && nameOf(sym) ? esc(nameOf(sym)) + " · " + esc(x.sec) + sub.slice(esc(nameOf(sym)).length) : sub + " · " + esc(x.sec)) : sub}</div>${finLine(x)}</div><div style="text-align:right">${right}<div class="s2" style="font-family:var(--mono)">${right2}</div></div></div>`; };
   const crs = x => x == null ? "–" : "₹" + f(x, x < 10 ? 1 : 0) + " cr";
   function highsHtml(M){
     const mine = mvMine(), hl = Number(MK.hl), rows = M.rows.filter(r => r[10] === hl && (!MV.size || r[1] === MV.size)).sort((a, b) => hl > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0));
     return mkSeg("hl", [["1", `Highs · ${f(M.rows.filter(r => r[10] === 1).length)}`], ["-1", `Lows · ${f(M.rows.filter(r => r[10] === -1).length)}`]]) + mvSizeSeg() +
       mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + (r[9] >= 3 ? " · heavy volume" : ""), `<b class="${cls(r[2])}" style="font:600 13px var(--mono)">${pct(r[2], 1)}</b>`, "₹" + f(r[7], 2), mine)) +
-      `<div class="foot">Closed at the highest (lowest) close of the last 52 weeks. ${esc(asClose(M.session))}.</div>`;
+      `<div class="foot">Closed at the highest (lowest) close of the last 52 weeks. ${esc(asClose(M.session))}. Revenue and profit: last four quarters.</div>`;
   }
   function activeHtml(M){
     const mine = mvMine(), td = M.cols.indexOf("td");
     if (td < 0) return mkEmpty("This list appears after the next morning run.");
     const rows = M.rows.filter(r => r[td] != null && (!MV.size || r[1] === MV.size)).sort((a, b) => b[td] - a[td]);
     return mvSizeSeg() + mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + ` · <span class="${cls(r[2])}">${pct(r[2], 1)}</span>`, `<b style="font:600 13px var(--mono)">${crs(r[td])}</b>`, "₹" + f(r[7], 2), mine)) +
-      `<div class="foot">Value traded on NSE in the last session. ${esc(asClose(M.session))}.</div>`;
+      `<div class="foot">Value traded on NSE in the last session. ${esc(asClose(M.session))}. Revenue and profit: last four quarters.</div>`;
   }
   function circuitsHtml(I){
     const C = I.circuits, M = I.movers || {};
@@ -1174,7 +1186,7 @@
     const rows = (C[MK.cir] || []).filter(r => !MV.size || size[r[0]] === MV.size).sort((a, b) => b[5] - a[5] || (MK.cir === "up" ? (b[3] || 0) - (a[3] || 0) : (a[3] || 0) - (b[3] || 0)));
     return mkSeg("cir", [["up", `Upper · ${f((C.up || []).length)}`], ["down", `Lower · ${f((C.down || []).length)}`]]) + mvSizeSeg() +
       mkList(rows, 15, r => mkRow(r[0], (esc(nameOf(r[0])) || esc(r[1])) + " · " + (r[5] ? "<b>locked at the limit</b>" : "touched it"), `<b class="${cls(r[3])}" style="font:600 13px var(--mono)">${pct(r[3], 1)}</b>`, "₹" + f(r[2], 2) + (r[4] ? " · " + f(r[4]) + "% limit" : ""), mine)) +
-      `<div class="foot">NSE's price-band list for the last session${C.at ? ", read " + esc(String(C.at).slice(11)) + " IST " + esc(dayTxt(parseDay(String(C.at).slice(0, 10)))) : ""}. Limit: the most the price may move in a day.</div>`;
+      `<div class="foot">NSE's price-band list for the last session${C.at ? ", read " + esc(String(C.at).slice(11)) + " IST " + esc(dayTxt(parseDay(String(C.at).slice(0, 10)))) : ""}. Limit: the most the price may move in a day. Revenue and profit: last four quarters.</div>`;
   }
   function indicesHtml(I){
     const X = I.indices, M = I.movers || {};
@@ -1189,7 +1201,7 @@
       `<div class="seg">${MV_PER.map(([v, l]) => `<button class="${MV.per === v ? "on" : ""}" onclick="mvSet('per','${v}')">${l}</button>`).join("")}</div>` +
       `<div class="panel"><div class="pb">${rows.map(r => `<div class="sr" onclick="mkSet('ixo',${nameJs(r[0])})"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}</div><div class="s2">${(X.members || {})[r[0]] ? (MK.ixo === r[0] ? "▾ " : "▸ ") + f(X.members[r[0]].length) + " companies" : ""}${r[8] != null ? ((X.members || {})[r[0]] ? " · " : "") + "P/E " + f(r[8], 1) : ""}</div></div>
         <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">${f(r[2], 2)}</div></div></div>${MK.ixo === r[0] ? members(r[0]) : ""}`).join("")}</div></div>` +
-      `<div class="foot">${(M.since || {})[MV.per] ? "Change since close " + esc(dayTxt(parseDay(M.since[MV.per]))) + ". " : ""}${esc(asClose(X.session))}. Tap an index for its companies.</div>`;
+      `<div class="foot">${(M.since || {})[MV.per] ? "Change since close " + esc(dayTxt(parseDay(M.since[MV.per]))) + ". " : ""}${esc(asClose(X.session))}. Tap an index for its companies. Revenue and profit: last four quarters.</div>`;
   }
   function iposHtml(I){
     const P = I.ipos;
@@ -1220,7 +1232,7 @@
     return mkSeg("ca", [["all", "All"], ["dividend", "Dividends"], ["shares", "Splits, bonus"], ["mine", "Yours"]]) +
       (rows.length ? `<div class="panel"><div class="pb">${out}</div></div>` : mkEmpty("Nothing in the next 60 days.")) +
       (!MV.all && rows.length > 30 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
-      `<div class="foot">By ex-date: buy before it to get the dividend or new shares. NSE's corporate actions list.</div>`;
+      `<div class="foot">By ex-date: buy before it to get the dividend or new shares. NSE's corporate actions list. Revenue and profit: last four quarters.</div>`;
   }
   function seasonHtml(I){
     const R = I.results_season, M = I.movers || {};
@@ -1238,10 +1250,10 @@
       `<div class="panel"><div class="ph"><span>Biggest profit falls</span></div><div class="pb">${best.slice(-5).reverse().map(row).join("")}</div></div>` +
       `<div class="panel"><div class="ph"><span>Still to report · ${f(due.length)}</span></div><div class="pb">${(MV.all ? due : due.slice(0, 8)).map(r => mkRow(r[0], esc(nameOf(r[0])), "", r[2] ? esc(dayTxt(parseDay(r[2]))) : "date not announced", mine)).join("") || `<div class="mut">Everyone has reported.</div>`}</div></div>` +
       (!MV.all && due.length > 8 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(due.length)}</button>` : "") +
-      `<div class="foot">Growth: the quarter against the same quarter a year ago, from each company's filed results.</div>`;
+      `<div class="foot">Growth: the quarter against the same quarter a year ago, from each company's filed results. Revenue and profit: last four quarters.</div>`;
   }
   function marketHtml(I){
-    const M = I && I.movers;
+    const M = I && I.movers; MKF = M || null;
     if (MK.view === "movers") return moversHtml(I);
     if (!I) return mkEmpty("Loading…");
     if (MK.view === "highs") return M && M.rows ? highsHtml(M) : mkEmpty("This list appears after the next morning run.");

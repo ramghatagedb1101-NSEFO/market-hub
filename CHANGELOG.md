@@ -2,6 +2,13 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~07:05 IST: sector, market value, revenue and profit on every Market list
+- Owner: "same for 52w high/low and other tabs like most active, circuits". Every company list under Market now shows
+  them, read from the Gainers and losers rows: 52-week highs and lows, most active, circuits, an index's companies,
+  dividends and splits, results season. Phone: one shared row builder (`mkRow`, `mkFin`), sector right after the name;
+  dashboard: three columns on the full-width tables, a line under the name in index companies and the season's two
+  half-width lists (`mkStar`, `mvFin`, `finTds`). Phone v92.
+
 ## Fri 4 Dec 2026, ~06:20 IST: Gainers and losers show sector, market value, yearly revenue and profit
 - Owner: "weekly, daily, yearly or monthly moves along with company name, sector, market cap, annual revenue, annual
   profit". The periods were there; each row now also shows its sector, market value and the last four quarters'
