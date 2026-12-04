@@ -1120,16 +1120,19 @@
     const breadth = `<div style="margin:2px 2px 8px"><div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--ln2)">
         <div style="width:${up + dn ? 100 * up / (up + dn) : 50}%;background:var(--grn)"></div><div style="flex:1;background:var(--red)"></div></div>
       <div class="mut" style="font-size:11.5px;margin-top:4px;display:flex;justify-content:space-between"><span><b class="up">${f(up)} up</b> · <b class="dn">${f(dn)} down</b></span>${nf != null ? `<span>NIFTY <b class="${cls(nf)}">${pct(nf, 1)}</b></span>` : ""}</div></div>`;
-    const row = r => { const tg = mvTags(r, since);
+    // 4 Dec 2026 (owner): sector, market value and the last four quarters' revenue and profit on every row
+    const ix = k => M.cols.indexOf(k), sgn = v => v == null ? "–" : v < 0 ? "−" + crore(-v) : crore(v);
+    const row = r => { const tg = mvTags(r, since), sec = (M.sectors || [])[r[11]], mc = r[ix("mc")], rv = r[ix("rv")], pf = r[ix("pf")];
       return `<div class="sr" onclick="openStock('${esc(r[0])}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}${mine.has(r[0]) ? ' <span class="tag g">★</span>' : ""}</div>
-      <div class="s2">${esc(nameOf(r[0]))}${tg.length ? " · " + tg.map(esc).join(" · ") : ""}</div></div>
+      <div class="s2">${esc(nameOf(r[0]))}${sec ? " · " + esc(sec) : ""}${tg.length ? " · " + tg.map(esc).join(" · ") : ""}</div>
+      ${ix("mc") >= 0 ? `<div class="s2">Mkt cap <b>${crore(mc)}</b> · Revenue <b>${crore(rv)}</b> · Profit <b class="${pf < 0 ? "dn" : ""}">${sgn(pf)}</b></div>` : ""}</div>
       <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">₹${f(r[7], 2)}</div></div></div>`; };
     const shown = MV.all ? rows : rows.slice(0, 10);
     const secSel = `<select class="sq" style="height:32px;font-size:12px;margin:0 0 10px;width:100%" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
     return segOf("per", MV_PER) + segOf("size", MV_SIZE) + secSel + breadth + segOf("side", [["up", "Gainers"], ["dn", "Losers"]]) +
       (shown.length ? `<div class="panel"><div class="pb">${shown.map(row).join("")}</div></div>` : `<div class="panel"><div class="pb mut">No companies in this group.</div></div>`) +
       (!MV.all && rows.length > 10 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
-      `<div class="foot">${MV.size ? esc(MV_HINT[MV.size]) + ". " : ""}${since ? "Change since close " + esc(dayTxt(parseDay(since))) + ". " : ""}${esc(asClose(M.session))}.${gap ? ` ${f(gap)} without a figure for this period (listed or renamed since).` : ""} Not advice.</div>`;
+      `<div class="foot">${MV.size ? esc(MV_HINT[MV.size]) + ". " : ""}${since ? "Change since close " + esc(dayTxt(parseDay(since))) + ". " : ""}${esc(asClose(M.session))}.${ix("mc") >= 0 ? " Revenue and profit: last four quarters." : ""}${gap ? ` ${f(gap)} without a figure for this period (listed or renamed since).` : ""} Not advice.</div>`;
   }
   // ---- Market (3 Dec 2026, owner's pick "1 to 7" from the "what every market app has that we don't" list): the
   // Gainers and losers list grew into Ideas → Market, with 52-week highs and lows, most active, circuits, indices

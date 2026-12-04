@@ -1286,10 +1286,16 @@ function pageMovers(){
   const shown = MV_ALL ? rows : rows.slice(0, 25);
   const btns = (k, cur, list) => '<div class="seg">' + list.map(([x, l]) => '<button class="' + (cur === x ? 'on' : '') + '" onclick="mvSet(\'' + k + '\',\'' + x + '\')">' + l + '</button>').join('') + '</div>';
   const cell = (r, k) => { const x = r[M.cols.indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === MV_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; };
-  const row = r => { const tg = mvTags(r, since);
+  // 4 Dec 2026 (owner): sector, market value and the last four quarters' revenue and profit on every row, as on the phone
+  const ix = k => M.cols.indexOf(k), hasFin = ix('mc') >= 0;
+  const big = x => x == null ? '–' : (x < 0 ? '−' : '') + '₹' + (Math.abs(x) >= 100000 ? num(Math.abs(x) / 100000, 2) + ' L cr' : num(Math.abs(x), Math.abs(x) >= 1000 ? 0 : 1) + ' cr');
+  const row = r => { const tg = mvTags(r, since), sec = (M.sectors || [])[r[11]];
+    if (sec) tg.unshift(sec);
     return '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + companyCell(r[0]).replace('</b>', '</b>' + (mine.has(r[0]) ? ' ★' : '')) +
       (tg.length ? '<div class="muted" style="font-size:11.5px">' + tg.map(esc).join(' · ') + '</div>' : '') + '</td><td class="num">₹' + num(r[7], 2) + '</td>' +
-      MV_COLS.map(([k]) => cell(r, k)).join('') + '<td class="num">' + (r[8] == null ? '–' : '₹' + num(r[8], r[8] < 10 ? 1 : 0) + ' cr') + '</td></tr>'; };
+      MV_COLS.map(([k]) => cell(r, k)).join('') +
+      (hasFin ? '<td class="num">' + big(r[ix('mc')]) + '</td><td class="num">' + big(r[ix('rv')]) + '</td><td class="num' + (r[ix('pf')] < 0 ? ' down' : '') + '">' + big(r[ix('pf')]) + '</td>' : '') +
+      '<td class="num">' + (r[8] == null ? '–' : '₹' + num(r[8], r[8] < 10 ? 1 : 0) + ' cr') + '</td></tr>'; };
   v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + btns('per', MV_PER, MV_COLS) +
       btns('size', MV_SIZE, [['', 'All'], ['L', 'Large'], ['M', 'Mid'], ['S', 'Small'], ['U', 'Micro']]) +
       '<select class="field" style="width:auto" onchange="mvSet(\'sec\', this.value)"><option value="-1">All sectors</option>' + (M.sectors || []).map((x, i) => '<option value="' + i + '"' + (MV_SEC === i ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
@@ -1297,10 +1303,10 @@ function pageMovers(){
     '<div class="panel" style="margin-top:12px"><div class="panel-b"><div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--grid)"><div style="width:' + (up + dn ? 100 * up / (up + dn) : 50) + '%;background:var(--up)"></div><div style="flex:1;background:var(--down)"></div></div>' +
       '<div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px"><span><b class="up">' + num(up, 0) + ' up</b> · <b class="down">' + num(dn, 0) + ' down</b>' + (MV_SIZE ? ' <span class="muted">· ' + esc(MV_HINT[MV_SIZE]) + '</span>' : '') + '</span>' +
       (nf != null ? '<span>NIFTY <b class="' + cls(nf) + '">' + pct(nf, 1) + '</b></span>' : '') + '</div></div></div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th>' + MV_COLS.map(([k, l]) => '<th' + (k === MV_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + '<th>Traded a day</th></tr></thead><tbody>' +
-      (shown.map(row).join('') || '<tr><td colspan="8" class="empty">No companies in this group.</td></tr>') + '</tbody></table></div></div>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th>' + MV_COLS.map(([k, l]) => '<th' + (k === MV_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + (hasFin ? '<th>Mkt cap</th><th>Revenue (1 yr)</th><th>Profit (1 yr)</th>' : '') + '<th>Traded a day</th></tr></thead><tbody>' +
+      (shown.map(row).join('') || '<tr><td colspan="11" class="empty">No companies in this group.</td></tr>') + '</tbody></table></div></div>' +
     (!MV_ALL && rows.length > 25 ? '<div style="margin-top:10px"><button class="btn" onclick="mvSet(\'all\')">See all ' + num(rows.length, 0) + '</button></div>' : '') +
-    '<div class="muted" style="font-size:12px;margin-top:10px">' + (since ? 'Change since close ' + esc(bDay(dayOf(since))) + ' · ' : '') + esc(bClose(M.session)) + ' · traded a day: average of the last 20 sessions' + (gap ? ' · ' + num(gap, 0) + ' without a figure for this period (listed or renamed since)' : '') + '</div>';
+    '<div class="muted" style="font-size:12px;margin-top:10px">' + (since ? 'Change since close ' + esc(bDay(dayOf(since))) + ' · ' : '') + esc(bClose(M.session)) + ' · traded a day: average of the last 20 sessions' + (hasFin ? ' · revenue and profit: last four quarters' : '') + (gap ? ' · ' + num(gap, 0) + ' without a figure for this period (listed or renamed since)' : '') + '</div>';
 }
 
 // ---- Market screens (3 Dec 2026, owner's pick "1 to 7" from the "what every market app has that we don't" list) ----

@@ -497,10 +497,15 @@ def _events(s: dict, session: str) -> list:
     return out
 
 
-def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | None = None) -> dict:
+def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | None = None,
+           fin: dict | None = None) -> dict:
     """Rows: [symbol, size, day %, week %, month %, quarter %, year %, close, traded a day (₹ crore, 20-session
     average), volume vs normal (last session / the 20 before), 52-week mark (1 high, -1 low, 0), sector index, events
-    or null, traded in the last session (₹ crore)].
+    or null, traded in the last session (₹ crore), market value (₹ crore), revenue and profit of the last four
+    quarters (₹ crore)].
+    4 Dec 2026 (owner: "weekly, daily, yearly or monthly moves along with company name, sector, market cap, annual
+    revenue, annual profit"): the last three come from the library's valuation basis (`fin`, symbol -> its "val"),
+    the same figures its P/E and P/S are worked out from, so the list and the company page agree.
     3 Dec 2026 (owner: "see how other websites show this and try to make a better version"): the price, traded value,
     heavy-volume and 52-week marks tell a real move from a thin micro-cap's, and NIFTY's move over the same period sits
     beside them; Groww, Trendlyne and NSE's own page show none of these together."""
@@ -565,9 +570,33 @@ def movers(stocks: list, prices: dict, cls: dict | None = None, nifty: dict | No
         # 3 Dec 2026: the last session's traded value (₹ crore) for "Most active", after the events (kept at index 12,
         # empty as null, so pages built before it read the same row unchanged)
         row += [ev or None, round(vol[-1] * last / 1e7, 2) if vol and len(vol) == len(closes) else None]
+        mc = _val(s, "market_value_bucket")
+        vb = (fin or {}).get(sym) or {}
+        rv = vb.get("ttm_rev")                         # a negative revenue (ADVIKCA, 4 Dec 2026) is a filing slip
+        row += [round(mc) if mc else None, _crore(rv) if isinstance(rv, (int, float)) and rv > 0 else None,
+                _crore(vb.get("ttm_profit"))]
         rows.append(row)
     return {"session": session, "since": since, "nifty": nif, "cuts": cuts, "idle": idle, "sectors": sectors,
-            "cols": ["s", "g", "d1", "w1", "m1", "m3", "y1", "px", "tv", "vx", "hl", "sec", "ev", "td"], "rows": rows}
+            "cols": ["s", "g", "d1", "w1", "m1", "m3", "y1", "px", "tv", "vx", "hl", "sec", "ev", "td", "mc", "rv", "pf"],
+            "rows": rows}
+
+
+def _crore(rupees):
+    """₹ to ₹ crore, whole crores (one decimal below ₹100 crore); None when missing."""
+    if not isinstance(rupees, (int, float)) or not math.isfinite(rupees):
+        return None
+    c = rupees / 1e7
+    return round(c) if abs(c) >= 100 else round(c, 1)
+
+
+def library_fin() -> dict:
+    """symbol -> the library's valuation basis (shares, last four quarters' revenue / profit / EPS), from
+    state/library_state.json (pulled with the rest of state/ before this job)."""
+    try:
+        comp = json.loads((config.REPO / "state" / "library_state.json").read_text(encoding="utf-8")).get("companies") or {}
+    except (OSError, ValueError):
+        return {}
+    return {k: (v.get("basis") or {}).get("val") or {} for k, v in comp.items() if isinstance(v, dict)}
 
 
 
@@ -1033,7 +1062,7 @@ def main() -> dict:
     val, pe_hist = step("valuation", lambda: valuation(stocks, industries, today, st.get("pe_hist") or {}), ({}, st.get("pe_hist") or {}))
     heat = step("heatmap", lambda: heatmap(stocks, industries, prices), [])
     spk = step("spikes", lambda: spikes(prices, set(by_sym)), [])
-    mov = step("movers", lambda: movers(stocks, prices, lib.get("cls"), library.load_nifty_series()), {})
+    mov = step("movers", lambda: movers(stocks, prices, lib.get("cls"), library.load_nifty_series(), library_fin()), {})
     # 3 Dec 2026: the market screens (sector and index performance, IPOs, circuits, corporate actions, results season)
     ix_store, ix_members = st.get("index_closes") or {}, st.get("index_members") or {}
     cal_days = sorted({str(d)[:10] for v in prices.values() if v for d, _c in v[0]})

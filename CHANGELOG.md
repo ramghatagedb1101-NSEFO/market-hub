@@ -2,6 +2,15 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~06:20 IST: Gainers and losers show sector, market value, yearly revenue and profit
+- Owner: "weekly, daily, yearly or monthly moves along with company name, sector, market cap, annual revenue, annual
+  profit". The periods were there; each row now also shows its sector, market value and the last four quarters'
+  revenue and profit (phone: a line under the name; dashboard: three new columns, sector under the name).
+- Figures: `hub/insights.py` `movers()` adds them from the library's valuation basis (`state/library_state.json`, the
+  same figures its P/E and P/S use), so the list agrees with the company page. A negative revenue (ADVIKCA) shows "–".
+  Rows of 3 Dec were filled the same way at once (2,544 of 2,597 with market value, 2,353 revenue, 2,376 profit).
+- Phone v90.
+
 ## Thu 3 Dec 2026, ~23:45 IST: IPOs said "No issues open or announced" because NSE did not answer
 - Owner: "why does it say no issues open or announced?" The list was empty, even "listed in the last year". NSE
   refused the 16:40 IST rebuild; `hub/insights.py`'s NSE reader returned nothing on a refusal, the IPO step read that
