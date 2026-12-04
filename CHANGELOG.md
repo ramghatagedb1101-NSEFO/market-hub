@@ -2,6 +2,23 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~13:00 IST: "Today in the market" every day; US Fed, US inflation and US jobs dates
+- Owner: "add fed decisions also, anything that impacts markets for sure" and "daily give alerts something or the other
+  will be there". The full-screen alert is now a daily card: the big event as the headline (RBI, Fed, Budget,
+  election results), then everything else on the day -- US inflation / jobs figures with their IST time, F&O expiries,
+  "market closed tomorrow", results and board meetings (your companies marked ★, the rest by size), IPOs opening /
+  closing / listing, your companies' ex-dates. Once a day on each device; a line on Home / Today all day; the big
+  events of the next three days get their own line. The morning email leads with the same card every day (on a big-event
+  day even when the digest is switched off).
+- Dates from the official calendars, read 4 Dec 2026: Fed decisions (federalreserve.gov, to 26 Jan 2028), US CPI and
+  jobs reports (bls.gov, to Dec 2027); IST times by the US daylight-saving rule. The Fed's decision lands in the Indian
+  night: a "tonight" line on the US day and the headline on the morning after. These are alerts only: the expiry
+  back-tests and the trading program's event-day condition still use RBI / Budget / election only.
+- `hub/market_events.py` (`day_items`, `card`, `expiring`), built in `hub/insights.py` (insights.json "today" and the
+  small `site/today.json` the phone reads at start) and `hub/digest.py` (email). Relay: `today` added to the files the
+  phone may read; `sendDigest_` rewritten around the card. Phone v95.
+- India's own inflation and GDP release dates are not in yet: MOSPI publishes its calendar only as a PDF.
+
 ## Fri 4 Dec 2026, ~11:10 IST: full-screen alert on market-moving days (RBI policy, Budget, election results)
 - Owner, on today's RBI policy day: "Where was it highlighted on the app, in the alerts, anywhere that today was the
   date? Ideally, a full screen size alert should have come ... So that it can't be missed." It was nowhere: the dates

@@ -36,10 +36,11 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-from . import bhav, config, library, market_events
+from . import bhav, config, holidays, library, market_events
 from . import shareholding as shp
 
 OUT_FILE = config.SITE_DIR / "data" / "insights.json"
+TODAY_FILE = config.SITE_DIR / "data" / "today.json"   # the day's card for the phone (4 Dec 2026)
 STATE_FILE = config.REPO / "state" / "insights_state.json"
 MB_FILE = config.SITE_DIR / "data" / "multibagger.json"
 SL_FILE = config.SITE_DIR / "data" / "shortlist.json"
@@ -1124,6 +1125,22 @@ def main() -> dict:
     fresh = [a for a in alerts if a["id"] not in seen]
     push_result = step("push", lambda: send_push([a for a in fresh if a["mine"] or a["k"].startswith("screen")]), {"sent": 0})
 
+    # 4 Dec 2026 (owner: "daily give alerts something or the other will be there"): the day's card -- scheduled
+    # market events, expiries, a holiday tomorrow, results and board meetings, IPOs, ex-dates of the owner's companies.
+    # In insights.json for the dashboard and as the small site/today.json the phone reads when it opens.
+    def _card():
+        mc = {}
+        try:
+            ci = mov["cols"].index("mc")
+            mc = {r[0]: r[ci] for r in mov["rows"]}
+        except (KeyError, ValueError, TypeError):
+            pass
+        return market_events.card(today, calendar=cal, ipos=ipo, corp=cact, personal=personal, names=names,
+                                  holidays=holidays.load(), expiring=market_events.expiring(today), size=mc)
+    day_card = step("today", _card, market_events.card(today))
+    TODAY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    TODAY_FILE.write_text(json.dumps(day_card, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
     payload = {
         "generated": datetime.now(config.IST).isoformat(timespec="minutes"),
         # 16 Nov 2026: the trading day the day's moves (heatmap, industries, spikes) come from; the screens labelled them
@@ -1133,7 +1150,7 @@ def main() -> dict:
         "calendar": cal, "filings": fil, "insider": ins, "positions": pos,
         "spikes": spk, "movers": mov, "indices": idx, "ipos": ipo, "circuits": circ, "corp_actions": cact,
         # 4 Dec 2026 (owner): RBI policy, Budget and election result days: a full-screen alert on the day
-        "events": market_events.upcoming(datetime.now(config.IST).date()),
+        "events": market_events.upcoming(today), "today": day_card,
         "results_season": season, "heatmap": heat, "grades": grd, "valuation": val, "superstars": stars, "iv": iv,
         "factors": {k: v for k, v in fac.items() if v.get("composite") is not None},
         "alerts": alerts, "screens": {k: len(v) for k, v in members.items()},

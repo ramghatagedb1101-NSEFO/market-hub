@@ -188,7 +188,8 @@
   .pnlc{position:relative;height:150px}
   .pnl-tip{position:absolute;pointer-events:none;background:var(--pnl);border:1px solid var(--ln2);border-radius:4px;padding:5px 7px;font:11px var(--sans);white-space:nowrap;z-index:5}
   /* 4 Dec 2026: full-screen alert on market-moving days (RBI policy, Budget, election results) */
-  #ev-ov{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 24px calc(28px + env(safe-area-inset-bottom));
+  #ev-ov>:first-child{margin-top:auto} #ev-ov>:last-child{margin-bottom:auto}
+  #ev-ov{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;gap:14px;padding:32px 24px calc(28px + env(safe-area-inset-bottom));
     text-align:center;color:#fff;background:radial-gradient(120% 80% at 50% 0%,#3b5bdb 0%,#1c2a6b 55%,#0b1130 100%);animation:evFade .35s ease-out}
   #ev-ov .evk{font:700 11.5px var(--sans);letter-spacing:.16em;opacity:.85;animation:evUp .6s .15s both}
   #ev-ov .evi{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:50px;background:rgba(255,255,255,.14);position:relative;margin:6px 0 10px;animation:evPop .7s cubic-bezier(.2,1.5,.4,1) both}
@@ -206,6 +207,12 @@
   @media (prefers-reduced-motion:reduce){#ev-ov,#ev-ov *,#ev-ov .evi::before,#ev-ov .evi::after{animation:none!important}}
   .evb{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,#1c2a6b,#3b5bdb);color:#fff;font-size:13px;cursor:pointer}
   .evb b{font-weight:700}
+  #ev-ov .evl{width:100%;max-width:340px;max-height:38vh;overflow-y:auto;text-align:left;background:rgba(255,255,255,.1);border-radius:14px;padding:6px 12px}
+  #ev-ov .evr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:14px;line-height:1.35;animation:evUp .5s both}
+  #ev-ov .evr:last-child{border-bottom:0}
+  #ev-ov .evri{font-size:18px;line-height:1.2}
+  #ev-ov .evrt{min-width:0}
+  #ev-ov .evrw{display:block;font-size:12px;opacity:.75}
 </style>
 </head>
 <body>
@@ -720,41 +727,53 @@
     </div>`;
   }
 
-  // ---- Market-moving days (4 Dec 2026, owner on an RBI policy day the app never mentioned: "a full screen size alert
-  // should have come ... for anything that is so important. So that it can't be missed"). The list is
-  // hub/market_events.py, published in the feed as "events". On the day: a full-screen alert, once per event on this
-  // phone (again whenever the app comes back to the front until it is dismissed), then a line on Home all day; in the
-  // three days before: the line only.
-  const EV_ICON = { rbi: "🏦", budget: "📜", election: "🗳️" };
+  // ---- Today in the market (4 Dec 2026, owner on an RBI policy day the app never mentioned: "a full screen size alert
+  // should have come ... So that it can't be missed"; then "daily give alerts something or the other will be there").
+  // The day's card is site/today.json (hub/market_events.py via hub/insights.py, ~08:05 IST): RBI / Fed / Budget days,
+  // US figures, expiries, a holiday tomorrow, results, IPOs and your companies' dates. Before that run the feed's event
+  // list stands in. Full screen once a day on this phone (again when the app comes back to the front until "Got it"),
+  // then a line on Home all day; the big events of the next three days get a line too.
+  let TODAY = null;
+  const EV_ICON = { rbi: "🏦", budget: "📜", election: "🗳️", fed: "🇺🇸", fed_open: "🇺🇸", us_cpi: "📈", us_jobs: "👷", expiry: "⏳",
+                    holiday: "🚫", result: "📊", results: "📊", meeting: "🗓️", exdate: "💰", ipo: "🆕" };
   const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-  const evSeenKey = e => "ev_seen_" + e.d + "_" + e.k;
-  function evSeen(e){ try { return localStorage.getItem(evSeenKey(e)) === "1"; } catch(x){ return false; } }
-  // after the close (15:30 IST) the day's event is over: no alert, no line
-  function evList(){ const n = new Date(Date.now() + 5.5 * 3600e3), t = n.toISOString().slice(0, 10), shut = n.getUTCHours() * 60 + n.getUTCMinutes() >= 930;
-    return ((FEED && FEED.events) || []).filter(e => (e.d > t || (e.d === t && !shut)) && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3); }
+  const daySeenKey = () => "day_seen_" + istToday();
+  function daySeen(){ try { return localStorage.getItem(daySeenKey()) === "1"; } catch(x){ return false; } }
+  function dayCard(){
+    const t = istToday(), ev = (FEED && FEED.events) || [];
+    if (TODAY && TODAY.d === t) return { items: TODAY.items || [], next: TODAY.next || [] };
+    return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3) };
+  }
+  async function loadToday(){ try { TODAY = await getFile("today"); } catch(e){ TODAY = null; } }
+  const evIcon = x => EV_ICON[x.k] || "📣";
   function evBanner(){
     const el = $("#home-ev"); if (!el) return;
-    const t = istToday();
-    el.innerHTML = evList().map(e => `<div class="evb" onclick="evShow('${esc(e.d)}','${esc(e.k)}')"><span style="font-size:20px">${EV_ICON[e.k] || "📣"}</span>
-      <span><b>${e.d === t ? "Today" : esc(dayTxt(parseDay(e.d)))} · ${esc(e.t)}</b> at ${esc(e.at)} IST</span></div>`).join("");
+    const C = dayCard(), big = C.items.filter(x => x.major), lead = big[0] || C.items[0], more = C.items.length - 1;
+    el.innerHTML = (lead ? `<div class="evb" onclick="evShow()"><span style="font-size:20px">${evIcon(lead)}</span>
+        <span style="min-width:0"><b>Today · ${esc(lead.t)}</b>${lead.w ? " · " + esc(lead.w) : ""}${more > 0 ? ` <span style="opacity:.8">· ${more} more</span>` : ""}</span></div>` : "") +
+      C.next.map(e => `<div class="evb" style="background:linear-gradient(90deg,#2b3550,#46557a)"><span style="font-size:20px">${evIcon(e)}</span>
+        <span><b>${esc(dayTxt(parseDay(e.d)))} · ${esc(e.t)}</b>${e.w ? " · " + esc(e.w) : ""}</span></div>`).join("");
   }
-  function evShow(d, k){
-    const e = evList().find(x => x.d === d && x.k === k); if (!e || $("#ev-ov")) return;
-    const today = e.d === istToday(), ov = document.createElement("div");
+  function evShow(){
+    const C = dayCard(); if (!C.items.length || $("#ev-ov")) return;
+    const big = C.items.filter(x => x.major), rest = C.items.filter(x => !x.major), hero = big[0];
+    const ov = document.createElement("div");
     ov.id = "ev-ov"; ov.setAttribute("role", "alertdialog"); ov.setAttribute("aria-modal", "true");
-    ov.innerHTML = `<div class="evk">MARKET ALERT · ${today ? "TODAY" : "COMING UP"}</div><div class="evi">${EV_ICON[e.k] || "📣"}</div>
-      <div class="evt">${esc(e.t)}</div><div class="eva">${esc(e.at)} IST</div><div class="evd">${esc(dayTxt(parseDay(e.d)))}</div>
-      <div class="evh">${esc(e.hint)}</div><button type="button">Got it</button>`;
-    ov.querySelector("button").onclick = () => { try { localStorage.setItem(evSeenKey(e), "1"); } catch(x){} ov.remove(); };
+    ov.innerHTML = `<div class="evk">${hero ? "MARKET ALERT · TODAY" : "TODAY IN THE MARKET"}</div><div class="evi">${hero ? evIcon(hero) : "📅"}</div>
+      ${hero ? `<div class="evt">${esc(hero.t)}</div>${hero.w ? `<div class="eva">${esc(hero.w)}</div>` : ""}${hero.hint ? `<div class="evh">${esc(hero.hint)}</div>` : ""}` : `<div class="evt">${esc(dayTxt(parseDay(istToday())))}</div>`}
+      ${big.slice(1).concat(rest).length ? `<div class="evl">${big.slice(1).concat(rest).map((x, i) => `<div class="evr" style="animation-delay:${0.5 + i * 0.07}s"><span class="evri">${evIcon(x)}</span>
+        <span class="evrt">${x.mine ? "★ " : ""}${esc(x.t)}${x.w ? `<span class="evrw">${esc(x.w)}</span>` : ""}</span></div>`).join("")}</div>` : ""}
+      ${hero ? `<div class="evd">${esc(dayTxt(parseDay(istToday())))}</div>` : ""}<button type="button">Got it</button>`;
+    ov.querySelector("button").onclick = () => { try { localStorage.setItem(daySeenKey(), "1"); } catch(x){} ov.remove(); };
     document.body.appendChild(ov);
-    if (navigator.vibrate) try { navigator.vibrate([120, 80, 120]); } catch(x){}
+    if (hero && navigator.vibrate) try { navigator.vibrate([120, 80, 120]); } catch(x){}
   }
-  function evAlert(){
-    evBanner();
-    const e = evList().find(x => x.d === istToday() && !evSeen(x));
-    if (e) evShow(e.d, e.k);
-  }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && FEED) evAlert(); });
+  function evAlert(){ evBanner(); if (!daySeen()) evShow(); }
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !FEED) return;
+    if (!TODAY || TODAY.d !== istToday()) await loadToday();
+    evAlert();
+  });
 
   function renderHome(){
     if (!FEED) return;
@@ -2495,6 +2514,7 @@
     try{
       FEED = await getFile("feed");
       renderStatus(); renderHome(); renderDesk(); evAlert();
+      loadToday().then(evAlert);
     }catch(e){
       if (!SESSION) return;
       $("#status").textContent = "feed unavailable";

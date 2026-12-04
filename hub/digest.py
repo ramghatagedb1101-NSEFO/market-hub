@@ -18,7 +18,7 @@ from datetime import date, timedelta
 
 import requests
 
-from . import config, market_events
+from . import config, holidays, market_events
 
 OUT_FILE = config.SITE_DIR / "data" / "digest.json"
 STATE_FILE = config.REPO / "state" / "digest_state.json"
@@ -243,8 +243,17 @@ def build(shortlist: dict, companies: dict, stocks: list[dict], prices: dict, re
                     why=f"Ex-date {exd}: shares bought on or after that day don't qualify")
     order = {"shortlist": 0, "filing": 1, "move": 2, "upcoming": 3}
     items.sort(key=lambda x: (order[x["type"]], x["date"] or "", x["symbol"]))
+    # 4 Dec 2026 (owner: "daily give alerts"): the day's card for the morning email, from the previous insights run's
+    # calendar, IPOs and corporate actions (all scheduled ahead), the owner's companies and the event calendars
+    try:
+        ins = _load(config.SITE_DIR / "data" / "insights.json", {})
+        day = market_events.card(today, calendar=ins.get("calendar"), ipos=ins.get("ipos"), corp=ins.get("corp_actions"),
+                                 personal=set(scope), names=names, holidays=holidays.load(),
+                                 expiring=market_events.expiring(today))
+    except Exception:
+        day = market_events.card(today)
     payload = {"generated": shortlist.get("generated"), "date": today.isoformat(), "since": state.get("base_date"),
-               "watchlist": watch, "scope": len(scope), "items": items}
+               "watchlist": watch, "scope": len(scope), "items": items, "today": day}
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     sent = notify(payload) if first_today else None
@@ -258,9 +267,8 @@ def notify(payload: dict):
     if not url or not key:
         return None
     body = {"date": payload["date"], "items": [{k: x.get(k) for k in ("type", "symbol", "title", "detail")} for x in payload["items"]]}
-    # 4 Dec 2026 (owner, on an RBI policy day nothing mentioned): the day's market-moving events lead the email, and
-    # the next three days' are listed; the relay sends it even when nothing else is new
-    body["events"] = market_events.upcoming(date.fromisoformat(payload["date"]), 3)
+    # 4 Dec 2026 (owner): the day's card leads the email (relay Alerts.gs sendDigest_), which goes every day
+    body["today"] = payload.get("today")
     try:
         r = requests.post(url, params={"mode": "digest", "key": key}, data=json.dumps(body), timeout=30,
                           headers={"Content-Type": "text/plain"})
