@@ -3,7 +3,9 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
-## Fri 4 Dec 2026: daily "Today in the market" card (phone v95; dashboard and email after 15:30 IST)
+## Fri 4 Dec 2026: daily "Today in the market" card live (phone v97, dashboard and email: relay Version 195)
+- Checked 20:30 IST in the owner's Chrome on the live phone app: full card (RBI, US jobs 19:00 IST, five IPOs). The
+  phone now reloads itself when a new version is installed; a phone still on an older copy needs one full close and reopen.
 - Check Mon 7 Dec 2026 after the 08:05 insights run: `site/today.json` exists with that day's items; the phone shows the
   card; the morning email leads with it (from Tue 8 Dec: the digest reads the previous insights run).
 - Lists to extend: RBI FY28 (late March 2027), Fed 2028 (by Nov 2027), BLS 2028 (by Nov 2027); the feed run warns.
