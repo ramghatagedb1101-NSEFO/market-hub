@@ -9,7 +9,7 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
 - Figures: `hub/insights.py` `movers()` adds them from the library's valuation basis (`state/library_state.json`, the
   same figures its P/E and P/S use), so the list agrees with the company page. A negative revenue (ADVIKCA) shows "–".
   Rows of 3 Dec were filled the same way at once (2,544 of 2,597 with market value, 2,353 revenue, 2,376 profit).
-- Phone v90.
+- Phone v91 (figures above ₹100 crore without decimals; each figure kept on one line).
 
 ## Thu 3 Dec 2026, ~23:45 IST: IPOs said "No issues open or announced" because NSE did not answer
 - Owner: "why does it say no issues open or announced?" The list was empty, even "listed in the last year". NSE

@@ -1046,7 +1046,7 @@
   // Multi-bagger tab: derived scores, gates and signals (no raw financials or fund names are published).
   // ---- Ideas (11 Oct 2026): the Shortlist's two lists and the watchlist, as cards ----
   let SL = null, WATCH = null, IDEAS_TAB = "compounders";
-  const crore = v => v == null ? "–" : "₹" + (v >= 100000 ? f(v / 100000, 2) + " L cr" : f(v, v >= 1000 ? 0 : 1) + " cr");
+  const crore = v => v == null ? "–" : "₹" + (v >= 100000 ? f(v / 100000, 2) + " L cr" : f(v, v >= 100 ? 0 : 1) + " cr");
   async function renderIdeas(){
     const el = $("#mb-body");
     try { SL = await getFile("shortlist"); }
@@ -1125,7 +1125,7 @@
     const row = r => { const tg = mvTags(r, since), sec = (M.sectors || [])[r[11]], mc = r[ix("mc")], rv = r[ix("rv")], pf = r[ix("pf")];
       return `<div class="sr" onclick="openStock('${esc(r[0])}')"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}${mine.has(r[0]) ? ' <span class="tag g">★</span>' : ""}</div>
       <div class="s2">${esc(nameOf(r[0]))}${sec ? " · " + esc(sec) : ""}${tg.length ? " · " + tg.map(esc).join(" · ") : ""}</div>
-      ${ix("mc") >= 0 ? `<div class="s2">Mkt cap <b>${crore(mc)}</b> · Revenue <b>${crore(rv)}</b> · Profit <b class="${pf < 0 ? "dn" : ""}">${sgn(pf)}</b></div>` : ""}</div>
+      ${ix("mc") >= 0 ? `<div class="s2"><span style="white-space:nowrap">Mkt cap <b>${crore(mc)}</b></span> · <span style="white-space:nowrap">Revenue <b>${crore(rv)}</b></span> · <span style="white-space:nowrap">Profit <b class="${pf < 0 ? "dn" : ""}">${sgn(pf)}</b></span></div>` : ""}</div>
       <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">₹${f(r[7], 2)}</div></div></div>`; };
     const shown = MV.all ? rows : rows.slice(0, 10);
     const secSel = `<select class="sq" style="height:32px;font-size:12px;margin:0 0 10px;width:100%" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
