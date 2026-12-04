@@ -8,6 +8,10 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
   which hid the day's alert after 15:30. Now, coming back to the front asks for a newer version and the page reloads
   itself when one is installed (`controllerchange`; not on the first install). Phone v96. A phone still on an older copy
   needs one full close and reopen to get this.
+- Found while checking the live app afterwards: the phone never asked the relay for today's card (its own file list
+  lacked "today"), so it showed only the short list from the feed (RBI and the US jobs report, not the five IPOs). Fixed;
+  the card is now asked for afresh each time the app comes to the front, so an app left open overnight gets the new
+  day's card, and the full card is shown once it is in rather than the short list first. Phone v97.
 
 ## Fri 4 Dec 2026, ~13:00 IST: "Today in the market" every day; US Fed, US inflation and US jobs dates
 - Owner: "add fed decisions also, anything that impacts markets for sure" and "daily give alerts something or the other

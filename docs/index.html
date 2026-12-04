@@ -393,7 +393,7 @@
     }
     throw lastErr;
   }
-  const APP_FILES = ["feed", "brief", "context", "stocks", "match", "shortlist", "digest", "insights"];
+  const APP_FILES = ["feed", "brief", "context", "stocks", "match", "shortlist", "digest", "insights", "today"];
   let BUNDLE = null;
   function loadBundle(){
     if (!BUNDLE) {
@@ -744,7 +744,11 @@
     if (TODAY && TODAY.d === t) return { items: TODAY.items || [], next: TODAY.next || [] };
     return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3) };
   }
-  async function loadToday(){ try { TODAY = await getFile("today"); } catch(e){ TODAY = null; } }
+  // asked afresh each time (not from the bundle loaded at start), so an app left open overnight gets the new day's card
+  async function loadToday(){
+    try { const r = await relayPost("app_data", { token: SESSION, files: ["today"] }); const t = r && r.files && r.files.today; TODAY = t && !t.error ? t : null; }
+    catch(e){ TODAY = null; }
+  }
   const evIcon = x => EV_ICON[x.k] || "📣";
   function evBanner(){
     const el = $("#home-ev"); if (!el) return;
@@ -2513,8 +2517,8 @@
   async function init(){
     try{
       FEED = await getFile("feed");
-      renderStatus(); renderHome(); renderDesk(); evAlert();
-      loadToday().then(evAlert);
+      renderStatus(); renderHome(); renderDesk(); evBanner();
+      loadToday().then(evAlert);   // the full card once it is in (not the short list first)
     }catch(e){
       if (!SESSION) return;
       $("#status").textContent = "feed unavailable";
