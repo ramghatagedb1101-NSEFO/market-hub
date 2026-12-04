@@ -2,6 +2,22 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~11:10 IST: full-screen alert on market-moving days (RBI policy, Budget, election results)
+- Owner, on today's RBI policy day: "Where was it highlighted on the app, in the alerts, anywhere that today was the
+  date? Ideally, a full screen size alert should have come ... So that it can't be missed." It was nowhere: the dates
+  existed only inside the expiry back-tests and the trading program's "event day" condition. Cause: the list was
+  analysis data that nothing published.
+- One list, `hub/market_events.py` (official calendars: RBI MPC schedule, Union Budget, election results; Budget
+  Mon 1 Feb 2027 added), read by the back-tests and the trading program as before and now published as "events" in
+  the phone's feed (`hub/feed.py`) and the dashboard's insights file (`hub/insights.py`).
+- Phone (v94) and dashboard: on the day, a full-screen animated alert (title, time, one hint line, "Got it"), once per
+  event per device, shown again when the app comes back to the front until dismissed; then a line at the top of Home /
+  Today. In the three days before: the line only. After 15:30 IST the day's event is gone.
+- Morning email (`hub/digest.py` -> relay `sendDigest_`): leads with "Today: RBI policy decision at 10:00 IST", lists
+  the next three days' events, and goes on the day even when the digest is switched off or nothing else is new.
+- The feed run warns once next year's dates are overdue (RBI publishes FY28's in late March 2027).
+- Dashboard and email parts pushed after 15:30 IST (no relay pushes in market hours).
+
 ## Fri 4 Dec 2026, ~09:05 IST: sort every Market list
 - Owner: "add sort feature". Phone: a Sort choice on every Market company list (Gainers and losers, 52-week highs and
   lows, most active, circuits, an index's companies, the season's still-to-report list): market cap largest or smallest,

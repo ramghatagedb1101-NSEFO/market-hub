@@ -187,6 +187,25 @@
   /* Auto trading charts (design pass, 14 Nov 2026) */
   .pnlc{position:relative;height:150px}
   .pnl-tip{position:absolute;pointer-events:none;background:var(--pnl);border:1px solid var(--ln2);border-radius:4px;padding:5px 7px;font:11px var(--sans);white-space:nowrap;z-index:5}
+  /* 4 Dec 2026: full-screen alert on market-moving days (RBI policy, Budget, election results) */
+  #ev-ov{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 24px calc(28px + env(safe-area-inset-bottom));
+    text-align:center;color:#fff;background:radial-gradient(120% 80% at 50% 0%,#3b5bdb 0%,#1c2a6b 55%,#0b1130 100%);animation:evFade .35s ease-out}
+  #ev-ov .evk{font:700 11.5px var(--sans);letter-spacing:.16em;opacity:.85;animation:evUp .6s .15s both}
+  #ev-ov .evi{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:50px;background:rgba(255,255,255,.14);position:relative;margin:6px 0 10px;animation:evPop .7s cubic-bezier(.2,1.5,.4,1) both}
+  #ev-ov .evi::before,#ev-ov .evi::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid rgba(255,255,255,.7);animation:evRing 2s ease-out infinite}
+  #ev-ov .evi::after{animation-delay:1s}
+  #ev-ov .evt{font:800 30px/1.15 var(--sans);max-width:340px;animation:evUp .6s .25s both}
+  #ev-ov .eva{font:600 20px var(--mono);background:rgba(255,255,255,.16);padding:8px 16px;border-radius:12px;animation:evUp .6s .35s both}
+  #ev-ov .evh{font-size:15px;line-height:1.45;opacity:.9;max-width:320px;animation:evUp .6s .45s both}
+  #ev-ov .evd{font-size:13px;opacity:.7;animation:evUp .6s .5s both}
+  #ev-ov button{margin-top:22px;width:100%;max-width:320px;height:52px;border:0;border-radius:14px;background:#fff;color:#1c2a6b;font:700 16px var(--sans);cursor:pointer;animation:evUp .6s .6s both}
+  @keyframes evFade{from{opacity:0}to{opacity:1}}
+  @keyframes evPop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+  @keyframes evUp{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+  @keyframes evRing{from{transform:scale(1);opacity:.9}to{transform:scale(2.1);opacity:0}}
+  @media (prefers-reduced-motion:reduce){#ev-ov,#ev-ov *,#ev-ov .evi::before,#ev-ov .evi::after{animation:none!important}}
+  .evb{display:flex;gap:10px;align-items:center;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:linear-gradient(90deg,#1c2a6b,#3b5bdb);color:#fff;font-size:13px;cursor:pointer}
+  .evb b{font-weight:700}
 </style>
 </head>
 <body>
@@ -204,7 +223,7 @@
   <div class="t"><span class="k">SENSEX</span><div class="v">–</div></div></div>
 
 <main>
-  <section class="pane on" id="home"><div class="grid" id="home-body"></div><div id="home-ins"></div><div id="home-today"></div></section>
+  <section class="pane on" id="home"><div id="home-ev"></div><div class="grid" id="home-body"></div><div id="home-ins"></div><div id="home-today"></div></section>
   <section class="pane" id="brief"><div id="brief-body"></div></section>
   <section class="pane" id="fno"><div id="fno-paper"></div><div id="fno-algo"></div><div id="fno-body"></div><div id="fno-ins"></div></section>
   <section class="pane" id="mb"><div id="mb-body"></div></section>
@@ -700,6 +719,42 @@
       </div>
     </div>`;
   }
+
+  // ---- Market-moving days (4 Dec 2026, owner on an RBI policy day the app never mentioned: "a full screen size alert
+  // should have come ... for anything that is so important. So that it can't be missed"). The list is
+  // hub/market_events.py, published in the feed as "events". On the day: a full-screen alert, once per event on this
+  // phone (again whenever the app comes back to the front until it is dismissed), then a line on Home all day; in the
+  // three days before: the line only.
+  const EV_ICON = { rbi: "🏦", budget: "📜", election: "🗳️" };
+  const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const evSeenKey = e => "ev_seen_" + e.d + "_" + e.k;
+  function evSeen(e){ try { return localStorage.getItem(evSeenKey(e)) === "1"; } catch(x){ return false; } }
+  // after the close (15:30 IST) the day's event is over: no alert, no line
+  function evList(){ const n = new Date(Date.now() + 5.5 * 3600e3), t = n.toISOString().slice(0, 10), shut = n.getUTCHours() * 60 + n.getUTCMinutes() >= 930;
+    return ((FEED && FEED.events) || []).filter(e => (e.d > t || (e.d === t && !shut)) && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3); }
+  function evBanner(){
+    const el = $("#home-ev"); if (!el) return;
+    const t = istToday();
+    el.innerHTML = evList().map(e => `<div class="evb" onclick="evShow('${esc(e.d)}','${esc(e.k)}')"><span style="font-size:20px">${EV_ICON[e.k] || "📣"}</span>
+      <span><b>${e.d === t ? "Today" : esc(dayTxt(parseDay(e.d)))} · ${esc(e.t)}</b> at ${esc(e.at)} IST</span></div>`).join("");
+  }
+  function evShow(d, k){
+    const e = evList().find(x => x.d === d && x.k === k); if (!e || $("#ev-ov")) return;
+    const today = e.d === istToday(), ov = document.createElement("div");
+    ov.id = "ev-ov"; ov.setAttribute("role", "alertdialog"); ov.setAttribute("aria-modal", "true");
+    ov.innerHTML = `<div class="evk">MARKET ALERT · ${today ? "TODAY" : "COMING UP"}</div><div class="evi">${EV_ICON[e.k] || "📣"}</div>
+      <div class="evt">${esc(e.t)}</div><div class="eva">${esc(e.at)} IST</div><div class="evd">${esc(dayTxt(parseDay(e.d)))}</div>
+      <div class="evh">${esc(e.hint)}</div><button type="button">Got it</button>`;
+    ov.querySelector("button").onclick = () => { try { localStorage.setItem(evSeenKey(e), "1"); } catch(x){} ov.remove(); };
+    document.body.appendChild(ov);
+    if (navigator.vibrate) try { navigator.vibrate([120, 80, 120]); } catch(x){}
+  }
+  function evAlert(){
+    evBanner();
+    const e = evList().find(x => x.d === istToday() && !evSeen(x));
+    if (e) evShow(e.d, e.k);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && FEED) evAlert(); });
 
   function renderHome(){
     if (!FEED) return;
@@ -2439,7 +2494,7 @@
   async function init(){
     try{
       FEED = await getFile("feed");
-      renderStatus(); renderHome(); renderDesk();
+      renderStatus(); renderHome(); renderDesk(); evAlert();
     }catch(e){
       if (!SESSION) return;
       $("#status").textContent = "feed unavailable";
@@ -2545,7 +2600,7 @@
   if (SESSION) start(); else { showGate(); ticking = true; liveTick(); setInterval(politeTick, 60000); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
   // Handlers used by inline onclick attributes in the Ideas, Today and stock-sheet markup.
-  Object.assign(window, { openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, slAll, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
+  Object.assign(window, { evShow, openStock, closeStock, openPaper, closePaper, loadPaper, openAlgo, closeAlgo, loadAlgo, loadAlgoMode, algoMode, algoTab, algoAll, pqSet, pqIn, previewP, placeP, exitP, cancelP, trailP, drawPaperP, PQ, setIdeasTab, slAll, mvSet, mkSet, paSet, paDel, toggleStar, setStRange, summariseStock, openDigest, closeDigest,
                           openSearch, closeSearch, drawSearch, sxToggle, setResMode, refreshSummary });
 })();
 </script>

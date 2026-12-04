@@ -3,6 +3,11 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Fri 4 Dec 2026: market-event alerts (phone v94 now; dashboard and email after 15:30 IST)
+- `hub/market_events.py` is the one list of RBI policy / Budget / election result days. Next: Union Budget Mon 1 Feb
+  2027, RBI policy Fri 5 Feb 2027. Add RBI's FY28 dates when RBI publishes them (late March 2027; the feed run warns).
+- Check: the 18:00 feed run publishes "events" (empty until 14 days before 1 Feb 2027 -- expected).
+
 ## Fri 4 Dec 2026: sort on every Market list (phone v93; dashboard after 15:30 IST)
 - Phone: Sort choice on each Market company list. Dashboard: column headings sort; pushed after the market closes.
 

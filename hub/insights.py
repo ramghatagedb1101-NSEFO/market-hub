@@ -36,7 +36,7 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-from . import bhav, config, library
+from . import bhav, config, library, market_events
 from . import shareholding as shp
 
 OUT_FILE = config.SITE_DIR / "data" / "insights.json"
@@ -1132,6 +1132,8 @@ def main() -> dict:
         "risk": risk, "pledge": {k: v for k, v in pledge.items() if v.get("pct", 0) > 0},
         "calendar": cal, "filings": fil, "insider": ins, "positions": pos,
         "spikes": spk, "movers": mov, "indices": idx, "ipos": ipo, "circuits": circ, "corp_actions": cact,
+        # 4 Dec 2026 (owner): RBI policy, Budget and election result days: a full-screen alert on the day
+        "events": market_events.upcoming(datetime.now(config.IST).date()),
         "results_season": season, "heatmap": heat, "grades": grd, "valuation": val, "superstars": stars, "iv": iv,
         "factors": {k: v for k, v in fac.items() if v.get("composite") is not None},
         "alerts": alerts, "screens": {k: len(v) for k, v in members.items()},

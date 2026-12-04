@@ -57,8 +57,8 @@ def us_figures(flows: dict, fdays: list, day: str) -> dict:
                 break
     return out
 
-# Scheduled days that move the market (dates checked against the official calendars; see hub/expiry_history.py EVENTS)
-from hub.expiry_history import EVENTS  # noqa: E402
+# Scheduled days that move the market (dates checked against the official calendars; see hub/market_events.py)
+from hub.market_events import EVENTS  # noqa: E402
 
 EVENT_KINDS = {"rbi": "RBI policy", "budget": "Union budget", "election": "Election result"}
 

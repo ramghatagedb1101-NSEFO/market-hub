@@ -1,8 +1,8 @@
 """Builds docs/data/feed.json: everything the phone app shows, computed from state.json."""
 import json
-from datetime import datetime
+from datetime import date, datetime
 
-from . import close_estimate, config, engine, holidays, horizons, news_score
+from . import close_estimate, config, engine, holidays, horizons, market_events, news_score
 from .store import Store
 
 
@@ -113,6 +113,10 @@ def build(store: Store) -> dict:
     # upcoming NSE trading holidays: the recorders stay quiet on them instead of failing for "nothing to record"
     today = datetime.now(config.IST).date().isoformat()
     out["holidays"] = sorted(d for d in holidays.load() if d >= today)[:10]
+    # 4 Dec 2026 (owner): scheduled market-moving days (RBI policy, Budget, election results): the phone shows a
+    # full-screen alert on the day and a line on the home screen the day before
+    out["events"] = market_events.upcoming(date.fromisoformat(today))
+    market_events.warn(date.fromisoformat(today))
     out["close_estimate_record"] = close_estimate.summary(store.prices)   # the phone card's own record
     out["news_score_record"] = news_score.summary(store.prices)          # recorded to be tested; not used in estimates
 

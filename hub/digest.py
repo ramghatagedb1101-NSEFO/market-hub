@@ -18,7 +18,7 @@ from datetime import date, timedelta
 
 import requests
 
-from . import config
+from . import config, market_events
 
 OUT_FILE = config.SITE_DIR / "data" / "digest.json"
 STATE_FILE = config.REPO / "state" / "digest_state.json"
@@ -258,6 +258,9 @@ def notify(payload: dict):
     if not url or not key:
         return None
     body = {"date": payload["date"], "items": [{k: x.get(k) for k in ("type", "symbol", "title", "detail")} for x in payload["items"]]}
+    # 4 Dec 2026 (owner, on an RBI policy day nothing mentioned): the day's market-moving events lead the email, and
+    # the next three days' are listed; the relay sends it even when nothing else is new
+    body["events"] = market_events.upcoming(date.fromisoformat(payload["date"]), 3)
     try:
         r = requests.post(url, params={"mode": "digest", "key": key}, data=json.dumps(body), timeout=30,
                           headers={"Content-Type": "text/plain"})

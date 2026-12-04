@@ -78,15 +78,8 @@ PRIOR = [(0.30, 0.5), (0.20, 0.5), (0.0, 0.3)]          # k, m, v: the relay's s
 BOUNDS = [(-0.5, 1.5), (-0.5, 1.5), (-0.5, 1.0)]
 VERSION = 3                               # record layout; older records are collected again (and kept until then)
 CHAIN_PCT = 5.0                           # raw chains kept within +-5% of spot
-# Expiry-day events (decision or announcement days). RBI: MPC policy decisions (FY27 from the RBI's calendar of
-# 23 Mar 2026; earlier from past announcements). Budget: Union Budgets (1 Feb 2026 was a Sunday special session).
-EVENTS = {
-    "rbi": ["2023-10-06", "2023-12-08", "2024-02-08", "2024-04-05", "2024-06-07", "2024-08-08", "2024-10-09", "2024-12-06",
-            "2025-02-07", "2025-04-09", "2025-06-06", "2025-08-06", "2025-10-01", "2025-12-05", "2026-02-06", "2026-04-08",
-            "2026-06-05", "2026-08-05", "2026-10-07", "2026-12-04", "2027-02-05"],   # FY27: RBI press release 23 Mar 2026
-    "budget": ["2024-02-01", "2024-07-23", "2025-02-01", "2026-02-01"],
-    "election": ["2024-06-04"],
-}
+# Expiry-day events (decision or announcement days): the one list in hub/market_events.py (4 Dec 2026).
+from .market_events import EVENTS  # noqa: E402
 EVENT_DAY = {d: k for k, ds in EVENTS.items() for d in ds}
 MON = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
