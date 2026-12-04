@@ -37,13 +37,22 @@ function sendDigest_(key, body) {
   if (!relayKey || key !== relayKey) return { error: 'forbidden' };
   let d;
   try { d = JSON.parse(body); } catch (e) { return { error: 'bad JSON body' }; }
-  if (!alertOn_('ALERT_DIGEST')) return { ok: true, sent: false, reason: 'switched off' };
   if (props.getProperty('DIGEST_SENT_DATE') === d.date) return { ok: true, sent: false, reason: 'already sent today' };
-  const items = d.items || [];
+  // 4 Dec 2026 (owner: an RBI policy day nothing mentioned; then "daily give alerts something or the other will be
+  // there"): the day's card (hub/market_events.py: RBI / Fed / Budget days, US figures, expiries, results, IPOs, your
+  // companies' dates) leads the email every day. Switched off, the email still goes on a day with a big event.
+  const on = alertOn_('ALERT_DIGEST'), T = (d.today && d.today.d === d.date) ? d.today : { items: [], next: [] };
+  const big = (T.items || []).filter(x => x.major), rest = on ? (T.items || []).filter(x => !x.major) : [], next = on ? (T.next || []) : [];
+  const evDay = e => Utilities.formatDate(new Date(e.d + 'T12:00:00+05:30'), 'Asia/Kolkata', 'EEE d MMM yyyy');
+  const items = on ? (d.items || []) : [];
   props.setProperty('DIGEST_SENT_DATE', d.date || '');
-  if (!items.length) return { ok: true, sent: false, reason: 'nothing new' };
+  if (!items.length && !big.length && !rest.length) return { ok: true, sent: false, reason: on ? 'nothing new' : 'switched off' };
   const head = { shortlist: 'Shortlist', filing: 'Filings', move: 'Price moves', upcoming: 'Coming up' };
+  const line = x => x.t + (x.w ? ' · ' + x.w : '');
   const lines = [];
+  big.forEach(x => { lines.push('TODAY: ' + line(x).toUpperCase()); if (x.hint) lines.push(x.hint); lines.push(''); });
+  if (rest.length) { lines.push('Also today'); rest.forEach(x => lines.push('  ' + line(x))); lines.push(''); }
+  if (next.length) { lines.push('Coming up'); next.forEach(e => lines.push('  ' + evDay(e) + ': ' + line(e))); lines.push(''); }
   ['shortlist', 'filing', 'move', 'upcoming'].forEach(k => {
     const xs = items.filter(x => x.type === k);
     if (!xs.length) return;
@@ -51,9 +60,12 @@ function sendDigest_(key, body) {
     xs.forEach(x => lines.push('  ' + x.symbol + ': ' + x.title + (x.detail ? ' (' + x.detail + ')' : '')));
     lines.push('');
   });
-  lines.push('Your Shortlist and watchlist only. Details on the phone app, Today tab.');
-  const syms = Array.from(new Set(items.map(x => x.symbol))).slice(0, 4).join(', ');
-  alertMail_('Market Hub today: ' + items.length + ' update' + (items.length > 1 ? 's' : '') + ' (' + syms + ')', lines.join('\n'));
+  if (items.length) lines.push('Your Shortlist and watchlist only. Details on the phone app, Today tab.');
+  const n = rest.length + items.length, more = n ? ' · ' + n + ' more' : '';
+  const subj = big.length ? 'Today: ' + big.map(line).join(' · ') + more
+    : rest.length ? 'Today in the market: ' + line(rest[0]) + (n > 1 ? ' · ' + (n - 1) + ' more' : '')
+    : 'Market Hub today: ' + items.length + ' update' + (items.length > 1 ? 's' : '');
+  alertMail_(subj, lines.join('\n'));
   return { ok: true, sent: true };
 }
 

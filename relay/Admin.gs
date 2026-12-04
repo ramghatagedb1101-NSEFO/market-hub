@@ -24,7 +24,8 @@ const ADMIN_MAX_TRIES = 5;
 // Phone app data: the files the daily jobs keep in the private repo's site/ folder (hub/site_data.py).
 const APP_DIR = 'site';
 const APP_FILES = ['feed', 'brief', 'context', 'stocks', 'match', 'multibagger', 'backtest_multibagger', 'shortlist', 'digest', 'insights',
-                   'algo'];   // algo: the IBKR paper trading summary (trader/summary.py, 14 Nov 2026)
+                   'algo', 'today'];   // algo: the IBKR paper trading summary (trader/summary.py, 14 Nov 2026); today: the day's card
+                                // (hub/market_events.py via hub/insights.py, 4 Dec 2026)
 
 /**
  * Sessions live in the script properties, not CacheService: CacheService caps any entry at six hours,

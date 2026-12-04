@@ -322,6 +322,30 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:var(--surface-2);border-r
 .mode-line{font-size:12.5px;color:var(--text-2)}
 .mode-state{font-size:12.5px;color:var(--text-3)}
 @media (max-width:700px){ .mode-wrap{grid-template-columns:1fr} }
+/* 4 Dec 2026: full-screen alert on market-moving days (RBI policy, Budget, election results), as on the phone */
+#ev-ov>:first-child{margin-top:auto} #ev-ov>:last-child{margin-bottom:auto}
+#ev-ov{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;gap:14px;padding:32px 24px;text-align:center;color:#fff;
+  background:radial-gradient(120% 80% at 50% 0%,#3b5bdb 0%,#1c2a6b 55%,#0b1130 100%);animation:evFade .35s ease-out}
+#ev-ov .evk{font-weight:700;font-size:12px;letter-spacing:.16em;opacity:.85;animation:evUp .6s .15s both}
+#ev-ov .evi{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:58px;background:rgba(255,255,255,.14);position:relative;margin:6px 0 10px;animation:evPop .7s cubic-bezier(.2,1.5,.4,1) both}
+#ev-ov .evi::before,#ev-ov .evi::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid rgba(255,255,255,.7);animation:evRing 2s ease-out infinite}
+#ev-ov .evi::after{animation-delay:1s}
+#ev-ov .evt{font-weight:800;font-size:40px;line-height:1.15;animation:evUp .6s .25s both}
+#ev-ov .eva{font:600 24px var(--mono, monospace);background:rgba(255,255,255,.16);padding:8px 18px;border-radius:12px;animation:evUp .6s .35s both}
+#ev-ov .evh{font-size:16px;line-height:1.45;opacity:.9;max-width:460px;animation:evUp .6s .45s both}
+#ev-ov .evd{font-size:14px;opacity:.7;animation:evUp .6s .5s both}
+#ev-ov button{margin-top:22px;width:280px;height:52px;border:0;border-radius:14px;background:#fff;color:#1c2a6b;font-weight:700;font-size:16px;cursor:pointer;animation:evUp .6s .6s both}
+@keyframes evFade{from{opacity:0}to{opacity:1}}
+@keyframes evPop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+@keyframes evUp{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes evRing{from{transform:scale(1);opacity:.9}to{transform:scale(2.1);opacity:0}}
+@media (prefers-reduced-motion:reduce){#ev-ov,#ev-ov *,#ev-ov .evi::before,#ev-ov .evi::after{animation:none!important}}
+#ev-ov .evl{width:100%;max-width:520px;max-height:40vh;overflow-y:auto;text-align:left;background:rgba(255,255,255,.1);border-radius:14px;padding:6px 14px}
+#ev-ov .evr{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:15px;line-height:1.35;animation:evUp .5s both}
+#ev-ov .evr:last-child{border-bottom:0}
+#ev-ov .evri{font-size:18px;line-height:1.2}
+#ev-ov .evrw{display:block;font-size:12.5px;opacity:.75}
+.evb{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,#1c2a6b,#3b5bdb);color:#fff;font-size:13.5px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -747,6 +771,7 @@ function route(){
   let [page, arg] = h.split('/');
   if (NAV_ALIAS[page]) page = NAV_ALIAS[page];
   current = { page: page || 'overview', arg: arg || null };
+  if (!S.ins && typeof token !== 'undefined' && token) insLoad();    // 4 Dec 2026: the market-event alert on any page
   rerender(); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -983,7 +1008,7 @@ function pageOverview(){
   const v = $('view'), P = briefParts(), s = (S.admin && S.admin.status) || {};
   if (!S.ins) insLoad();
   const wd = Number(new Date(Date.now() + 5.5 * 3600e3).getUTCDay());
-  let html = (wd >= 1 && wd <= 5 ? kiteBanner() : '');
+  let html = evBanner() + (wd >= 1 && wd <= 5 ? kiteBanner() : '');
   html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0 10px"><span class="muted" style="font-size:13px">' +
     esc(bDay(dayOf(new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)))) + ' · ' + (marketHoursIst() ? 'market open' : 'market closed') + (P.when ? ' · ' + esc(P.when) : '') + '</span>' +
     '<span style="display:flex;align-items:center;gap:8px"><span class="muted" style="font-size:12px">Change in</span><span class="seg"><button class="' + (S.chgAbs ? '' : 'on') + '" onclick="setChgAbs(false)">%</button><button class="' + (S.chgAbs ? 'on' : '') + '" onclick="setChgAbs(true)">Points</button></span></span></div>';
@@ -1082,9 +1107,48 @@ function briefBars(items){
 // filings, volume spikes, F&O positions and option prices, paper trades, superstar portfolios, grades, valuation band,
 // risk badges, Ask. Data: relay adminInsights (hub/insights.py, built each morning), adminPortfolio and adminPaper*.
 // ======================================================================================
+// ---- Today in the market (4 Dec 2026, owner on an RBI policy day the app never mentioned: "a full screen size alert
+// should have come ... So that it can't be missed"; then "daily give alerts something or the other will be there").
+// insights.json "today" (hub/market_events.py, built ~08:05 IST): RBI / Fed / Budget days, US figures, expiries, a
+// holiday tomorrow, results, IPOs and your companies' dates. Full screen once a day in this browser (again when the tab
+// comes back until "Got it"), then a line on Today; the big events of the next three days get a line too. Same as the phone.
+const EV_ICON = { rbi: '🏦', budget: '📜', election: '🗳️', fed: '🇺🇸', fed_open: '🇺🇸', us_cpi: '📈', us_jobs: '👷', expiry: '⏳',
+                  holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕' };
+function evIstToday(){ return new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); }
+function evCard(){
+  const t = evIstToday(), T = S.ins && S.ins.today, ev = (S.ins && S.ins.events) || [];
+  if (T && T.d === t) return { items: T.items || [], next: T.next || [] };
+  return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (Date.parse(e.d) - Date.parse(t)) / 864e5 <= 3) };
+}
+function evSeen(){ try { return localStorage.getItem('day_seen_' + evIstToday()) === '1'; } catch (x) { return false; } }
+const evIcon = x => EV_ICON[x.k] || '📣';
+function evBanner(){
+  const C = evCard(), big = C.items.filter(x => x.major), lead = big[0] || C.items[0], more = C.items.length - 1;
+  return (lead ? '<div class="evb" onclick="evShow()"><span style="font-size:20px">' + evIcon(lead) + '</span><span><b>Today · ' + esc(lead.t) + '</b>' + (lead.w ? ' · ' + esc(lead.w) : '') +
+      (more > 0 ? ' <span style="opacity:.8">· ' + more + ' more</span>' : '') + '</span></div>' : '') +
+    C.next.map(e => '<div class="evb" style="background:linear-gradient(90deg,#2b3550,#46557a)"><span style="font-size:20px">' + evIcon(e) + '</span><span><b>' +
+      esc(bDay(dayOf(e.d))) + ' · ' + esc(e.t) + '</b>' + (e.w ? ' · ' + esc(e.w) : '') + '</span></div>').join('');
+}
+function evShow(){
+  const C = evCard(); if (!C.items.length || document.getElementById('ev-ov')) return;
+  const big = C.items.filter(x => x.major), list = big.slice(1).concat(C.items.filter(x => !x.major)), hero = big[0], day = esc(bDay(dayOf(evIstToday())));
+  const ov = document.createElement('div'); ov.id = 'ev-ov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = '<div class="evk">' + (hero ? 'MARKET ALERT · TODAY' : 'TODAY IN THE MARKET') + '</div><div class="evi">' + (hero ? evIcon(hero) : '📅') + '</div>' +
+    (hero ? '<div class="evt">' + esc(hero.t) + '</div>' + (hero.w ? '<div class="eva">' + esc(hero.w) + '</div>' : '') + (hero.hint ? '<div class="evh">' + esc(hero.hint) + '</div>' : '') : '<div class="evt">' + day + '</div>') +
+    (list.length ? '<div class="evl">' + list.map((x, i) => '<div class="evr" style="animation-delay:' + (0.5 + i * 0.07) + 's"><span class="evri">' + evIcon(x) + '</span><span class="evrt">' +
+      (x.mine ? '★ ' : '') + esc(x.t) + (x.w ? '<span class="evrw">' + esc(x.w) + '</span>' : '') + '</span></div>').join('') + '</div>' : '') +
+    (hero ? '<div class="evd">' + day + '</div>' : '') + '<button type="button">Got it</button>';
+  ov.querySelector('button').onclick = () => { try { localStorage.setItem('day_seen_' + evIstToday(), '1'); } catch (x) {} ov.remove(); };
+  document.body.appendChild(ov);
+}
+function evAlert(){ if (!evSeen()) evShow(); }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !S.ins) return;
+  if (S.ins.today && S.ins.today.d < evIstToday()) { S.insLoading = false; insLoad(); } else evAlert();    // a new day: fetch the fresh card
+});
 function insLoad(){
   if (S.insLoading) return; S.insLoading = true;
-  call('adminInsights', token).then(d => { S.ins = (d && d.files && d.files.insights) || { error: (d && d.error) || 'not available' }; rerender(); })
+  call('adminInsights', token).then(d => { S.ins = (d && d.files && d.files.insights) || { error: (d && d.error) || 'not available' }; rerender(); evAlert(); })
     .catch(e => { S.ins = { error: e.message }; rerender(); });
 }
 const INS = () => (S.ins && !S.ins.error) ? S.ins : null;
@@ -1282,7 +1346,9 @@ function pageMovers(){
   const ci = M.cols.indexOf(MV_PER), since = (M.since || {})[MV_PER], mine = mineSet();
   const all = M.rows.filter(r => (!MV_SIZE || r[1] === MV_SIZE) && (MV_SEC < 0 || r[11] === MV_SEC)), grp = all.filter(r => r[ci] != null), gap = all.length - grp.length;
   const up = grp.filter(r => r[ci] > 0).length, dn = grp.filter(r => r[ci] < 0).length, nf = (M.nifty || {})[MV_PER];
-  const rows = grp.slice().sort((a, b) => MV_SIDE === 'up' ? b[ci] - a[ci] : a[ci] - b[ci]);
+  const mvGet = (r, k) => mkGet(r[0], Object.fromEntries([['px', r[7]], ['tv', r[8]]].concat(MV_COLS.map(([c]) => [c, r[M.cols.indexOf(c)]]))), k);
+  const sorted = MK_SORT && mvGet(grp[0] || [''], MK_SORT) !== undefined;
+  const rows = sorted ? mkSorted(grp.filter(r => MV_SIDE === 'up' ? r[ci] > 0 : r[ci] < 0), mvGet) : grp.slice().sort((a, b) => MV_SIDE === 'up' ? b[ci] - a[ci] : a[ci] - b[ci]);
   const shown = MV_ALL ? rows : rows.slice(0, 25);
   const btns = (k, cur, list) => '<div class="seg">' + list.map(([x, l]) => '<button class="' + (cur === x ? 'on' : '') + '" onclick="mvSet(\'' + k + '\',\'' + x + '\')">' + l + '</button>').join('') + '</div>';
   const cell = (r, k) => { const x = r[M.cols.indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === MV_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; };
@@ -1302,7 +1368,7 @@ function pageMovers(){
     '<div class="panel" style="margin-top:12px"><div class="panel-b"><div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--grid)"><div style="width:' + (up + dn ? 100 * up / (up + dn) : 50) + '%;background:var(--up)"></div><div style="flex:1;background:var(--down)"></div></div>' +
       '<div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px"><span><b class="up">' + num(up, 0) + ' up</b> · <b class="down">' + num(dn, 0) + ' down</b>' + (MV_SIZE ? ' <span class="muted">· ' + esc(MV_HINT[MV_SIZE]) + '</span>' : '') + '</span>' +
       (nf != null ? '<span>NIFTY <b class="' + cls(nf) + '">' + pct(nf, 1) + '</b></span>' : '') + '</div></div></div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th>' + MV_COLS.map(([k, l]) => '<th' + (k === MV_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + (hasFin ? '<th>Mkt cap</th><th>Revenue (1 yr)</th><th>Profit (1 yr)</th>' : '') + '<th>Traded a day</th></tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Company', 1) + mkTh('px', 'Price') + MV_COLS.map(([k, l]) => mkTh(k, l, 0, k === MV_PER)).join('') + (hasFin ? finTh() : '') + mkTh('tv', 'Traded a day') + '</tr></thead><tbody>' +
       (shown.map(row).join('') || '<tr><td colspan="11" class="empty">No companies in this group.</td></tr>') + '</tbody></table></div></div>' +
     (!MV_ALL && rows.length > 25 ? '<div style="margin-top:10px"><button class="btn" onclick="mvSet(\'all\')">See all ' + num(rows.length, 0) + '</button></div>' : '') +
     '<div class="muted" style="font-size:12px;margin-top:10px">' + (since ? 'Change since close ' + esc(bDay(dayOf(since))) + ' · ' : '') + esc(bClose(M.session)) + ' · traded a day: average of the last 20 sessions' + (hasFin ? ' · revenue and profit: last four quarters' : '') + (gap ? ' · ' + num(gap, 0) + ' without a figure for this period (listed or renamed since)' : '') + '</div>';
@@ -1327,7 +1393,26 @@ function mvFin(sym){ const M = INS().movers; if (!M || !M.rows) return null; con
   if (!M._by) M._by = Object.fromEntries(M.rows.map(r => [r[0], r])); const r = M._by[sym];
   return r ? { sec: (M.sectors || [])[r[11]] || '', mc: ix('mc') >= 0 ? r[ix('mc')] : null, rv: ix('rv') >= 0 ? r[ix('rv')] : null, pf: ix('pf') >= 0 ? r[ix('pf')] : null } : null; }
 function crBig(x){ return x == null ? '–' : (x < 0 ? '−' : '') + '₹' + (Math.abs(x) >= 100000 ? num(Math.abs(x) / 100000, 2) + ' L cr' : num(Math.abs(x), Math.abs(x) >= 100 ? 0 : 1) + ' cr'); }
-const FIN_TH = '<th>Mkt cap</th><th>Revenue (1 yr)</th><th>Profit (1 yr)</th>';
+// 4 Dec 2026 (owner: "add sort feature"): every Market table sorts by any column heading: tap once for largest first
+// (A to Z for names), again to reverse, a third time for the list's own order. The order carries across the Market
+// lists, as the phone's Sort choice does; a list without that column keeps its own order.
+let MK_SORT = '', MK_DIR = -1;
+function mkSortBy(k){ const first = k === 'name' || k === 'bm' ? 1 : -1;
+  if (MK_SORT !== k) { MK_SORT = k; MK_DIR = first; } else if (MK_DIR === first) MK_DIR = -first; else MK_SORT = '';
+  MK_ALL = false; MV_ALL = false; rerender(); }
+function mkTh(k, label, l, hi){ return '<th class="sortable' + (l ? ' l' : '') + '" onclick="mkSortBy(\'' + k + '\')"' + (MK_SORT === k || hi ? ' style="color:var(--text)"' : '') + '>' + label + (MK_SORT === k ? (MK_DIR < 0 ? ' ↓' : ' ↑') : '') + '</th>'; }
+// get(row, key): the row's value for that column, undefined when the list has no such column
+function mkSorted(rows, get){
+  if (!MK_SORT || !rows.length || get(rows[0], MK_SORT) === undefined) return rows;
+  return rows.slice().sort((a, b) => { const x = get(a, MK_SORT), y = get(b, MK_SORT);
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return MK_DIR * (typeof x === 'string' ? x.localeCompare(y) : x - y); });
+}
+function mkGet(sym, map, k){ if (k in map) return map[k] == null ? null : map[k];
+  if (k === 'name') return (nameOf(sym) || sym).toUpperCase();
+  if (k === 'mc' || k === 'rv' || k === 'pf') { const x = mvFin(sym); return x ? x[k] : null; }
+  return undefined; }
+function finTh(){ return mkTh('mc', 'Mkt cap') + mkTh('rv', 'Revenue (1 yr)') + mkTh('pf', 'Profit (1 yr)'); }
 function finTds(sym){ const x = mvFin(sym) || {}; return '<td class="num">' + crBig(x.mc) + '</td><td class="num">' + crBig(x.rv) + '</td><td class="num' + (x.pf < 0 ? ' down' : '') + '">' + crBig(x.pf) + '</td>'; }
 const FIN_FOOT = ' · revenue and profit: last four quarters';
 function mkCr(x){ return x == null ? '–' : '₹' + num(x, x < 10 ? 1 : 0) + ' cr'; }
@@ -1338,9 +1423,10 @@ function pageHighs(){
   const v = $('view'); if (insWait(v)) return;
   const M = INS().movers; if (!M || !M.rows) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
   const mine = mineSet(), rows = M.rows.filter(r => r[10] === MK_HL && (!MK_SIZE || r[1] === MK_SIZE)).sort((a, b) => MK_HL > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0));
-  const hi = M.rows.filter(r => r[10] === 1).length, lo = M.rows.filter(r => r[10] === -1).length, shown = MK_ALL ? rows : rows.slice(0, 50);
+  const rowsS = mkSorted(rows, (r, k) => mkGet(r[0], { px: r[7], d1: r[2], y1: r[6], vx: r[9], tv: r[8] }, k));
+  const hi = M.rows.filter(r => r[10] === 1).length, lo = M.rows.filter(r => r[10] === -1).length, shown = MK_ALL ? rowsS : rowsS.slice(0, 50);
   v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('hl', MK_HL, [[1, '52-week highs · ' + num(hi, 0)], [-1, '52-week lows · ' + num(lo, 0)]]) + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Year</th><th>Volume vs normal</th><th>Traded a day</th>' + FIN_TH + '</tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Company', 1) + mkTh('px', 'Price') + mkTh('d1', 'Day') + mkTh('y1', 'Year') + mkTh('vx', 'Volume vs normal') + mkTh('tv', 'Traded a day') + finTh() + '</tr></thead><tbody>' +
     (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[7], 2) + '</td><td class="num ' + cls(r[2]) + '">' + pct(r[2], 1) + '</td><td class="num ' + cls(r[6]) + '">' + pct(r[6], 1) + '</td><td class="num">' + (r[9] == null ? '–' : num(r[9], 1) + '×') + '</td><td class="num">' + mkCr(r[8]) + '</td>' + finTds(r[0]) + '</tr>').join('') ||
       '<tr><td colspan="9" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
     mkFoot('Closed at the highest (lowest) close of the last 52 weeks · ' + esc(bClose(M.session)) + FIN_FOOT);
@@ -1352,9 +1438,10 @@ function pageActive(){
   const M = INS().movers; if (!M || !M.rows) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
   const mine = mineSet(), td = M.cols.indexOf('td');
   if (td < 0) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
-  const rows = M.rows.filter(r => r[td] != null && (!MK_SIZE || r[1] === MK_SIZE)).sort((a, b) => b[td] - a[td]), shown = MK_ALL ? rows : rows.slice(0, 50);
+  const rows = M.rows.filter(r => r[td] != null && (!MK_SIZE || r[1] === MK_SIZE)).sort((a, b) => b[td] - a[td]);
+  const rowsS = mkSorted(rows, (r, k) => mkGet(r[0], { px: r[7], d1: r[2], td: r[td], vx: r[9] }, k)), shown = MK_ALL ? rowsS : rowsS.slice(0, 50);
   v.innerHTML = '<div class="toolbar">' + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Traded</th><th>Volume vs normal</th>' + FIN_TH + '</tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Company', 1) + mkTh('px', 'Price') + mkTh('d1', 'Day') + mkTh('td', 'Traded') + mkTh('vx', 'Volume vs normal') + finTh() + '</tr></thead><tbody>' +
     (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[7], 2) + '</td><td class="num ' + cls(r[2]) + '">' + pct(r[2], 1) + '</td><td class="num" style="font-weight:700">' + mkCr(r[td]) + '</td><td class="num">' + (r[9] == null ? '–' : num(r[9], 1) + '×') + '</td>' + finTds(r[0]) + '</tr>').join('') ||
       '<tr><td colspan="8" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
     mkFoot('Value traded on NSE in the last session · ' + esc(bClose(M.session)) + FIN_FOOT);
@@ -1367,9 +1454,9 @@ function pageCircuits(){
   if (!C || !C.up) { v.innerHTML = errBlock('This list appears after the next morning run.'); return; }
   const mine = mineSet(), size = {}; (M.rows || []).forEach(r => size[r[0]] = r[1]);
   const rows = (C[CIR_SIDE] || []).filter(r => !MK_SIZE || size[r[0]] === MK_SIZE).sort((a, b) => b[5] - a[5] || (CIR_SIDE === 'up' ? (b[3] || 0) - (a[3] || 0) : (a[3] || 0) - (b[3] || 0)));
-  const shown = MK_ALL ? rows : rows.slice(0, 50);
+  const rowsS = mkSorted(rows, (r, k) => mkGet(r[0], { px: r[2], d1: r[3], lim: r[4], lock: r[5] }, k)), shown = MK_ALL ? rowsS : rowsS.slice(0, 50);
   v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('cir', CIR_SIDE, [['up', 'Upper circuit · ' + num((C.up || []).length, 0)], ['down', 'Lower circuit · ' + num((C.down || []).length, 0)]]) + mkBtns('size', MK_SIZE, MK_SIZE_SEG) + '</div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Price</th><th>Day</th><th>Limit</th><th class="l">At the close</th>' + FIN_TH + '</tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Company', 1) + mkTh('px', 'Price') + mkTh('d1', 'Day') + mkTh('lim', 'Limit') + mkTh('lock', 'At the close', 1) + finTh() + '</tr></thead><tbody>' +
     (shown.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="num">₹' + num(r[2], 2) + '</td><td class="num ' + cls(r[3]) + '">' + pct(r[3], 1) + '</td><td class="num">' + (r[4] ? num(r[4], 0) + '%' : '–') + '</td><td class="l">' + (r[5] ? '<b>Locked at the limit</b>' : '<span class="muted">Touched, then moved off</span>') + '</td>' + finTds(r[0]) + '</tr>').join('') ||
       '<tr><td colspan="8" class="empty">None in this group.</td></tr>') + '</tbody></table></div></div>' + mkMore(rows.length, 50) +
     mkFoot('NSE\'s price-band list for the last session, read ' + esc(bSnap(String(C.at || '').replace(' ', 'T') + '+05:30').replace(/^As of /, '')) + ' · limit: the most the price may move in a day' + FIN_FOOT);
@@ -1380,18 +1467,20 @@ function pageIndices(){
   const v = $('view'); if (insWait(v)) return;
   const I = INS(), X = I.indices, M = I.movers || {};
   if (!X || !X.rows) { v.innerHTML = errBlock('Index performance appears after the next morning run.'); return; }
-  const ci = X.cols.indexOf(IX_PER), rows = X.rows.filter(r => r[1] === IX_GRP), mine = mineSet();
+  const ci = X.cols.indexOf(IX_PER), mine = mineSet();
+  const rows = mkSorted(X.rows.filter(r => r[1] === IX_GRP), (r, k) => k === 'name' ? r[0].toUpperCase() : k === 'px' ? r[2] : k === 'pe' ? r[8] : X.cols.indexOf(k) >= 0 ? r[X.cols.indexOf(k)] : undefined);
   const mv = {}; (M.rows || []).forEach(r => mv[r[0]] = r);
   const cell = (r, k) => { const x = r[X.cols.indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === IX_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; };
   const members = name => { const syms = (X.members || {})[name] || [], mi = (M.cols || []).indexOf(IX_PER);
-    const list = syms.map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi]));
+    const list = mkSorted(syms.map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi])),
+      (r, k) => mkGet(r[0], Object.fromEntries([['px', r[7]]].concat(MV_COLS.map(([c]) => [c, r[(M.cols || []).indexOf(c)]]))), k));
     if (!list.length) return '<tr><td colspan="9" class="empty">NSE does not publish this index\'s companies.</td></tr>';
     const up = list.filter(r => r[mi] > 0).length, dn = list.filter(r => r[mi] < 0).length;
     return '<tr><td colspan="9" class="l" style="background:var(--panel2)"><span class="muted" style="font-size:12px">' + num(list.length, 0) + ' companies · <b class="up">' + up + ' up</b> · <b class="down">' + dn + ' down</b></span></td></tr>' +
       list.map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')" style="background:var(--panel2)"><td class="l" style="padding-left:24px">' + mkStar(r[0], mine, true) + '</td><td class="num">' + (r[7] == null ? '–' : '₹' + num(r[7], 2)) + '</td>' +
         MV_COLS.map(([k]) => { const x = r[(M.cols || []).indexOf(k)]; return '<td class="num ' + cls(x) + '"' + (k === IX_PER ? ' style="font-weight:700"' : '') + '>' + pct(x, 1) + '</td>'; }).join('') + '<td></td></tr>').join(''); };
   v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('ixg', IX_GRP, [['sector', 'Sectors'], ['broad', 'Broad market'], ['other', 'Other indices']]) + mkBtns('ixp', IX_PER, MV_COLS) + '</div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Index</th><th>Level</th>' + MV_COLS.map(([k, l]) => '<th' + (k === IX_PER ? ' style="color:var(--text)"' : '') + '>' + l + '</th>').join('') + '<th>P/E</th></tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Index', 1) + mkTh('px', 'Level') + MV_COLS.map(([k, l]) => mkTh(k, l, 0, k === IX_PER)).join('') + mkTh('pe', 'P/E') + '</tr></thead><tbody>' +
     rows.map(r => { const open = IX_OPEN === r[0], has = !!(X.members || {})[r[0]];
       return '<tr class="click" onclick="mkSet(\'ixo\',' + esc(JSON.stringify(r[0])).replace(/"/g, '&quot;') + ')"><td class="l"><b>' + esc(r[0]) + '</b>' + (has ? ' <span class="muted" style="font-size:11.5px">' + (open ? '▾ companies' : '▸ companies') + '</span>' : '') + '</td><td class="num">' + num(r[2], 2) + '</td>' +
         MV_COLS.map(([k]) => cell(r, k)).join('') + '<td class="num">' + (r[8] == null ? '–' : num(r[8], 1)) + '</td></tr>' + (open ? members(r[0]) : ''); }).join('') +
@@ -1436,7 +1525,7 @@ function pageActions(){
   const body = list => group(list).map(g => '<tr class="grp"><td class="l" colspan="6">' + esc(bDay(dayOf(g.d))) + ' <span class="faint" style="font-weight:400">· ' + g.rows.length + '</span></td></tr>' +
     g.rows.map(r => '<tr class="click" onclick="openStock(\'' + esc(r.s) + '\')"><td class="l">' + mkStar(r.s, mine) + '</td><td class="l wrap">' + esc(r.t) + '</td><td class="l">' + (r.rec ? esc(bDay(dayOf(r.rec))) : '–') + '</td>' + finTds(r.s) + '</tr>').join('')).join('');
   v.innerHTML = '<div class="toolbar" style="flex-wrap:wrap;gap:8px">' + mkBtns('ca', CA_K, [['all', 'All'], ['dividend', 'Dividends'], ['shares', 'Splits and bonuses'], ['other', 'Rights, buybacks, other']]) + mkBtns('cam', CA_MINE ? '1' : '', [['', 'All companies'], ['1', 'Yours']]) + '</div>' +
-    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th class="l">Action</th><th class="l">Record date</th>' + FIN_TH + '</tr></thead><tbody>' +
+    '<div class="panel" style="margin-top:12px"><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th class="l">Action</th><th class="l">Record date</th><th>Mkt cap</th><th>Revenue (1 yr)</th><th>Profit (1 yr)</th>' + '</tr></thead><tbody>' +
     (body(ahead) || '<tr><td colspan="6" class="empty">Nothing coming in the next 60 days.</td></tr>') +
     (past.length ? '<tr class="grp"><td class="l muted" colspan="6">Last 10 days</td></tr>' + body(past) : '') + '</tbody></table></div></div>' +
     mkFoot('By ex-date: buy before it to get the dividend or new shares · NSE\'s corporate actions list' + FIN_FOOT);
@@ -1449,6 +1538,7 @@ function pageSeason(){
   const R = INS().results_season, M = INS().movers || {};
   if (!R || !R.rows) { v.innerHTML = errBlock('The results season appears after the next morning run.'); return; }
   const mine = mineSet(), rows = R.rows.filter(r => !RS_SIZE || r[1] === RS_SIZE), due = (R.due || []).filter(r => !RS_SIZE || r[1] === RS_SIZE);
+  const dueS = mkSorted(due, (r, k) => mkGet(r[0], { bm: r[2] }, k));
   const stat = list => { const p = list.filter(r => r[2] != null), q = list.filter(r => r[3] != null), med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
     return { n: list.length, pn: p.length, pu: p.filter(r => r[2] > 0).length, qn: q.length, qu: q.filter(r => r[3] > 0).length, pm: med(p.map(r => r[2])), qm: med(q.map(r => r[3])) }; };
   const S0 = stat(rows), share = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
@@ -1469,8 +1559,8 @@ function pageSeason(){
     '<div class="grid g2" style="margin-top:12px">' +
       '<div class="panel"><div class="panel-h"><h3>Fastest profit growth</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Profit</th><th>Revenue</th></tr></thead><tbody>' + top(best) + '</tbody></table></div></div>' +
       '<div class="panel"><div class="panel-h"><h3>Biggest profit falls</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th>Profit</th><th>Revenue</th></tr></thead><tbody>' + top(best.slice().reverse()) + '</tbody></table></div></div></div>' +
-    '<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>Still to report · ' + num(due.length, 0) + '</h3></div><div class="tbl-wrap"><table class="t"><thead><tr><th class="l">Company</th><th class="l">Board meeting</th>' + FIN_TH + '</tr></thead><tbody>' +
-      ((MK_ALL ? due : due.slice(0, 20)).map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="l">' + (r[2] ? esc(bDay(dayOf(r[2]))) : '<span class="muted">not announced</span>') + '</td>' + finTds(r[0]) + '</tr>').join('') ||
+    '<div class="panel" style="margin-top:12px"><div class="panel-h"><h3>Still to report · ' + num(due.length, 0) + '</h3></div><div class="tbl-wrap"><table class="t"><thead><tr>' + mkTh('name', 'Company', 1) + mkTh('bm', 'Board meeting', 1) + finTh() + '</tr></thead><tbody>' +
+      ((MK_ALL ? dueS : dueS.slice(0, 20)).map(r => '<tr class="click" onclick="openStock(\'' + esc(r[0]) + '\')"><td class="l">' + mkStar(r[0], mine) + '</td><td class="l">' + (r[2] ? esc(bDay(dayOf(r[2]))) : '<span class="muted">not announced</span>') + '</td>' + finTds(r[0]) + '</tr>').join('') ||
         '<tr><td colspan="5" class="empty">Everyone has reported.</td></tr>') + '</tbody></table></div></div>' + mkMore(due.length, 20) +
     mkFoot('Growth: the quarter against the same quarter a year ago · typical: the middle company · from each company\'s filed results' + FIN_FOOT);
 }
