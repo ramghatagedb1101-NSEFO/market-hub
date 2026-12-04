@@ -1091,7 +1091,17 @@
   const MV_PER = [["d1", "Day"], ["w1", "Week"], ["m1", "Month"], ["m3", "Quarter"], ["y1", "Year"]];
   const MV_SIZE = [["", "All"], ["L", "Large"], ["M", "Mid"], ["S", "Small"], ["U", "Micro"]];
   const MV_HINT = { L: "Top 100 by market value", M: "101st to 250th by market value", S: "251st to 500th by market value", U: "Below the 500 largest by market value" };
-  const MV = { per: "d1", size: "", sec: -1, side: "up", all: false };
+  const MV = { per: "d1", size: "", sec: -1, side: "up", all: false, sort: "" };
+  // 4 Dec 2026 (owner: "add sort feature"): every Market company list can be put in order of market value, revenue,
+  // profit or name; the first choice is the list's own order (biggest move, value traded, ...). Kept across lists.
+  const MV_SORT = [["mc", "Market cap: largest"], ["mcl", "Market cap: smallest"], ["rv", "Revenue: largest"], ["pf", "Profit: largest"], ["pfl", "Profit: biggest losses"], ["az", "Name: A to Z"]];
+  const mvSortSel = (def, wide) => `<select class="sq" aria-label="Sort" style="height:32px;font-size:12px;margin:0 0 10px;${wide ? "width:100%" : "flex:1 1 0;min-width:0"}" onchange="mvSet('sort',this.value)"><option value="">Sort: ${def}</option>${MV_SORT.map(([v, l]) => `<option value="${v}"${MV.sort === v ? " selected" : ""}>Sort: ${l}</option>`).join("")}</select>`;
+  function mvSorted(rows, symOf){
+    if (!MV.sort) return rows;
+    if (MV.sort === "az") { const nm = r => (nameOf(symOf(r)) || symOf(r)).toUpperCase(); return rows.slice().sort((a, b) => nm(a) < nm(b) ? -1 : nm(a) > nm(b) ? 1 : 0); }
+    const k = MV.sort.slice(0, 2), low = MV.sort.endsWith("l"), val = r => { const x = mkFin(symOf(r)); return x ? x[k] : null; };
+    return rows.slice().sort((a, b) => { const x = val(a), y = val(b); return x == null ? (y == null ? 0 : 1) : y == null ? -1 : low ? x - y : y - x; });
+  }
   function mvSet(k, v){ MV[k] = k === "sec" ? Number(v) : v; if (k !== "all") MV.all = false; drawIdeas(); }
   function mvMine(){
     const m = new Set();
@@ -1114,7 +1124,8 @@
     const ci = M.cols.indexOf(MV.per), since = (M.since || {})[MV.per], mine = mvMine();
     const all = M.rows.filter(r => (!MV.size || r[1] === MV.size) && (MV.sec < 0 || r[11] === MV.sec)), grp = all.filter(r => r[ci] != null), gap = all.length - grp.length;
     const up = grp.filter(r => r[ci] > 0).length, dn = grp.filter(r => r[ci] < 0).length;
-    const rows = grp.slice().sort((a, b) => MV.side === "up" ? b[ci] - a[ci] : a[ci] - b[ci]);
+    MKF = M;
+    const rows = MV.sort ? mvSorted(grp.filter(r => MV.side === "up" ? r[ci] > 0 : r[ci] < 0), r => r[0]) : grp.slice().sort((a, b) => MV.side === "up" ? b[ci] - a[ci] : a[ci] - b[ci]);
     const segOf = (k, list) => `<div class="seg">${list.map(([v, l]) => `<button class="${MV[k] === v ? "on" : ""}" onclick="mvSet('${k}','${v}')">${l}</button>`).join("")}</div>`;
     const nf = (M.nifty || {})[MV.per];
     const breadth = `<div style="margin:2px 2px 8px"><div style="display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--ln2)">
@@ -1128,7 +1139,7 @@
       ${finLine(mkFin(r[0]))}</div>
       <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">₹${f(r[7], 2)}</div></div></div>`; };
     const shown = MV.all ? rows : rows.slice(0, 10);
-    const secSel = `<select class="sq" style="height:32px;font-size:12px;margin:0 0 10px;width:100%" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+    const secSel = `<div style="display:flex;gap:6px"><select class="sq" aria-label="Sector" style="height:32px;font-size:12px;margin:0 0 10px;flex:1 1 0;min-width:0" onchange="mvSet('sec',this.value)"><option value="-1">All sectors</option>${(M.sectors || []).map((x, i) => `<option value="${i}"${MV.sec === i ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>${mvSortSel("biggest move")}</div>`;
     return segOf("per", MV_PER) + segOf("size", MV_SIZE) + secSel + breadth + segOf("side", [["up", "Gainers"], ["dn", "Losers"]]) +
       (shown.length ? `<div class="panel"><div class="pb">${shown.map(row).join("")}</div></div>` : `<div class="panel"><div class="pb mut">No companies in this group.</div></div>`) +
       (!MV.all && rows.length > 10 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(rows.length)}</button>` : "") +
@@ -1167,16 +1178,16 @@
       <div class="s2">${x && x.sec ? (sub.startsWith(esc(nameOf(sym))) && nameOf(sym) ? esc(nameOf(sym)) + " · " + esc(x.sec) + sub.slice(esc(nameOf(sym)).length) : sub + " · " + esc(x.sec)) : sub}</div>${finLine(x)}</div><div style="text-align:right">${right}<div class="s2" style="font-family:var(--mono)">${right2}</div></div></div>`; };
   const crs = x => x == null ? "–" : "₹" + f(x, x < 10 ? 1 : 0) + " cr";
   function highsHtml(M){
-    const mine = mvMine(), hl = Number(MK.hl), rows = M.rows.filter(r => r[10] === hl && (!MV.size || r[1] === MV.size)).sort((a, b) => hl > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0));
-    return mkSeg("hl", [["1", `Highs · ${f(M.rows.filter(r => r[10] === 1).length)}`], ["-1", `Lows · ${f(M.rows.filter(r => r[10] === -1).length)}`]]) + mvSizeSeg() +
+    const mine = mvMine(), hl = Number(MK.hl), rows = mvSorted(M.rows.filter(r => r[10] === hl && (!MV.size || r[1] === MV.size)).sort((a, b) => hl > 0 ? (b[2] || 0) - (a[2] || 0) : (a[2] || 0) - (b[2] || 0)), r => r[0]);
+    return mkSeg("hl", [["1", `Highs · ${f(M.rows.filter(r => r[10] === 1).length)}`], ["-1", `Lows · ${f(M.rows.filter(r => r[10] === -1).length)}`]]) + mvSizeSeg() + mvSortSel("day's move", true) +
       mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + (r[9] >= 3 ? " · heavy volume" : ""), `<b class="${cls(r[2])}" style="font:600 13px var(--mono)">${pct(r[2], 1)}</b>`, "₹" + f(r[7], 2), mine)) +
       `<div class="foot">Closed at the highest (lowest) close of the last 52 weeks. ${esc(asClose(M.session))}. Revenue and profit: last four quarters.</div>`;
   }
   function activeHtml(M){
     const mine = mvMine(), td = M.cols.indexOf("td");
     if (td < 0) return mkEmpty("This list appears after the next morning run.");
-    const rows = M.rows.filter(r => r[td] != null && (!MV.size || r[1] === MV.size)).sort((a, b) => b[td] - a[td]);
-    return mvSizeSeg() + mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + ` · <span class="${cls(r[2])}">${pct(r[2], 1)}</span>`, `<b style="font:600 13px var(--mono)">${crs(r[td])}</b>`, "₹" + f(r[7], 2), mine)) +
+    const rows = mvSorted(M.rows.filter(r => r[td] != null && (!MV.size || r[1] === MV.size)).sort((a, b) => b[td] - a[td]), r => r[0]);
+    return mvSizeSeg() + mvSortSel("value traded", true) + mkList(rows, 15, r => mkRow(r[0], esc(nameOf(r[0])) + ` · <span class="${cls(r[2])}">${pct(r[2], 1)}</span>`, `<b style="font:600 13px var(--mono)">${crs(r[td])}</b>`, "₹" + f(r[7], 2), mine)) +
       `<div class="foot">Value traded on NSE in the last session. ${esc(asClose(M.session))}. Revenue and profit: last four quarters.</div>`;
   }
   function circuitsHtml(I){
@@ -1184,8 +1195,9 @@
     if (!C || !C.up) return mkEmpty("This list appears after the next morning run.");
     const mine = mvMine(), size = {}; (M.rows || []).forEach(r => size[r[0]] = r[1]);
     const rows = (C[MK.cir] || []).filter(r => !MV.size || size[r[0]] === MV.size).sort((a, b) => b[5] - a[5] || (MK.cir === "up" ? (b[3] || 0) - (a[3] || 0) : (a[3] || 0) - (b[3] || 0)));
-    return mkSeg("cir", [["up", `Upper · ${f((C.up || []).length)}`], ["down", `Lower · ${f((C.down || []).length)}`]]) + mvSizeSeg() +
-      mkList(rows, 15, r => mkRow(r[0], (esc(nameOf(r[0])) || esc(r[1])) + " · " + (r[5] ? "<b>locked at the limit</b>" : "touched it"), `<b class="${cls(r[3])}" style="font:600 13px var(--mono)">${pct(r[3], 1)}</b>`, "₹" + f(r[2], 2) + (r[4] ? " · " + f(r[4]) + "% limit" : ""), mine)) +
+    const rowsS = mvSorted(rows, r => r[0]);
+    return mkSeg("cir", [["up", `Upper · ${f((C.up || []).length)}`], ["down", `Lower · ${f((C.down || []).length)}`]]) + mvSizeSeg() + mvSortSel("locked first", true) +
+      mkList(rowsS, 15, r => mkRow(r[0], (esc(nameOf(r[0])) || esc(r[1])) + " · " + (r[5] ? "<b>locked at the limit</b>" : "touched it"), `<b class="${cls(r[3])}" style="font:600 13px var(--mono)">${pct(r[3], 1)}</b>`, "₹" + f(r[2], 2) + (r[4] ? " · " + f(r[4]) + "% limit" : ""), mine)) +
       `<div class="foot">NSE's price-band list for the last session${C.at ? ", read " + esc(String(C.at).slice(11)) + " IST " + esc(dayTxt(parseDay(String(C.at).slice(0, 10)))) : ""}. Limit: the most the price may move in a day. Revenue and profit: last four quarters.</div>`;
   }
   function indicesHtml(I){
@@ -1193,12 +1205,13 @@
     if (!X || !X.rows) return mkEmpty("Index performance appears after the next morning run.");
     const ci = X.cols.indexOf(MV.per), mi = (M.cols || []).indexOf(MV.per), mine = mvMine(), mv = {}; (M.rows || []).forEach(r => mv[r[0]] = r);
     const rows = X.rows.filter(r => r[1] === MK.ixg);
-    const members = name => { const list = ((X.members || {})[name] || []).map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi]));
+    const members = name => { const list = mvSorted(((X.members || {})[name] || []).map(s => mv[s] || [s]).sort((a, b) => (b[mi] == null ? -1e9 : b[mi]) - (a[mi] == null ? -1e9 : a[mi])), r => r[0]);
       if (!list.length) return `<div class="mut" style="font-size:11.5px;padding:4px 0 8px">NSE does not publish this index's companies.</div>`;
       return `<div style="padding:0 0 8px 10px;border-left:2px solid var(--ln2);margin:0 0 6px">${list.map(r => mkRow(r[0], esc(nameOf(r[0])), `<b class="${cls(r[mi])}" style="font:600 12.5px var(--mono)">${pct(r[mi], 1)}</b>`, r[7] == null ? "–" : "₹" + f(r[7], 2), mine)).join("")}</div>`; };
     const nameJs = n => esc(JSON.stringify(n));
     return mkSeg("ixg", [["sector", "Sectors"], ["broad", "Broad market"], ["other", "Others"]]) +
       `<div class="seg">${MV_PER.map(([v, l]) => `<button class="${MV.per === v ? "on" : ""}" onclick="mvSet('per','${v}')">${l}</button>`).join("")}</div>` +
+      (MK.ixo ? mvSortSel("biggest move", true) : "") +
       `<div class="panel"><div class="pb">${rows.map(r => `<div class="sr" onclick="mkSet('ixo',${nameJs(r[0])})"><div style="min-width:0;flex:1"><div class="s1">${esc(r[0])}</div><div class="s2">${(X.members || {})[r[0]] ? (MK.ixo === r[0] ? "▾ " : "▸ ") + f(X.members[r[0]].length) + " companies" : ""}${r[8] != null ? ((X.members || {})[r[0]] ? " · " : "") + "P/E " + f(r[8], 1) : ""}</div></div>
         <div style="text-align:right"><b class="${cls(r[ci])}" style="font:600 13px var(--mono)">${pct(r[ci], 1)}</b><div class="s2" style="font-family:var(--mono)">${f(r[2], 2)}</div></div></div>${MK.ixo === r[0] ? members(r[0]) : ""}`).join("")}</div></div>` +
       `<div class="foot">${(M.since || {})[MV.per] ? "Change since close " + esc(dayTxt(parseDay(M.since[MV.per]))) + ". " : ""}${esc(asClose(X.session))}. Tap an index for its companies. Revenue and profit: last four quarters.</div>`;
@@ -1241,14 +1254,14 @@
     const p = rows.filter(r => r[2] != null), q = rows.filter(r => r[3] != null), pu = p.filter(r => r[2] > 0).length, qu = q.filter(r => r[3] > 0).length;
     const share = (a, b) => b ? Math.round(100 * a / b) + "%" : "–", qd = parseDay(R.q);
     const secs = (M.sectors || []).map((x, i) => { const all = rows.filter(r => r[4] === i), a = all.filter(r => r[2] != null); return [x, a.length, a.filter(r => r[2] > 0).length, all.length]; }).filter(x => x[1] >= 5).sort((a, b) => b[2] / b[1] - a[2] / a[1]);
-    const best = p.slice().sort((a, b) => b[2] - a[2]);
+    const best = p.slice().sort((a, b) => b[2] - a[2]), dueS = mvSorted(due, r => r[0]);
     const row = r => mkRow(r[0], esc(nameOf(r[0])) + ` · revenue <span class="${cls(r[3])}">${pct(r[3], 0)}</span>`, `<b class="${cls(r[2])}" style="font:600 13px var(--mono)">${pct(r[2], 0)}</b>`, "profit", mine);
     return mvSizeSeg() +
       `<div class="glance">${tile("REPORTED", f(rows.length), (qd ? MON[qd.getMonth()] + " " + qd.getFullYear() + " quarter" : "") + " · " + f(due.length) + " due", "")}${tile("PROFIT UP", share(pu, p.length), f(pu) + " of " + f(p.length) + " on a year ago", "")}${tile("REVENUE UP", share(qu, q.length), f(qu) + " of " + f(q.length), "")}</div>` +
       `<div class="panel"><div class="ph"><span>By sector · profit up</span></div><div class="pb">${secs.map(([x, n, u, all]) => `<div class="mrow"><div class="ml"><div>${esc(x)}</div><div>${f(all)} reported</div></div><div class="mv">${share(u, n)}</div></div>`).join("") || `<div class="mut">Too few reported yet.</div>`}</div></div>` +
       `<div class="panel"><div class="ph"><span>Fastest profit growth</span></div><div class="pb">${best.slice(0, 5).map(row).join("")}</div></div>` +
       `<div class="panel"><div class="ph"><span>Biggest profit falls</span></div><div class="pb">${best.slice(-5).reverse().map(row).join("")}</div></div>` +
-      `<div class="panel"><div class="ph"><span>Still to report · ${f(due.length)}</span></div><div class="pb">${(MV.all ? due : due.slice(0, 8)).map(r => mkRow(r[0], esc(nameOf(r[0])), "", r[2] ? esc(dayTxt(parseDay(r[2]))) : "date not announced", mine)).join("") || `<div class="mut">Everyone has reported.</div>`}</div></div>` +
+      `<div class="panel"><div class="ph"><span>Still to report · ${f(due.length)}</span></div><div class="pb">${due.length > 1 ? mvSortSel("report date", true) : ""}${(MV.all ? dueS : dueS.slice(0, 8)).map(r => mkRow(r[0], esc(nameOf(r[0])), "", r[2] ? esc(dayTxt(parseDay(r[2]))) : "date not announced", mine)).join("") || `<div class="mut">Everyone has reported.</div>`}</div></div>` +
       (!MV.all && due.length > 8 ? `<button class="btn dg-all" onclick="mvSet('all',true)">See all ${f(due.length)}</button>` : "") +
       `<div class="foot">Growth: the quarter against the same quarter a year ago, from each company's filed results. Revenue and profit: last four quarters.</div>`;
   }

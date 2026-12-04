@@ -2,6 +2,15 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 4 Dec 2026, ~09:05 IST: sort every Market list
+- Owner: "add sort feature". Phone: a Sort choice on every Market company list (Gainers and losers, 52-week highs and
+  lows, most active, circuits, an index's companies, the season's still-to-report list): market cap largest or smallest,
+  revenue, profit largest or biggest losses, name A to Z; the first choice is the list's own order. It carries across
+  the lists (`MV.sort`, `mvSorted`). On Gainers and losers a chosen order keeps only that side (gainers or losers).
+  Phone v93. Dashboard: every column heading on the same tables sorts (largest first, again to reverse, a third time
+  for the list's own order; `mkSortBy`, `mkSorted`), pushed after 15:30 IST (no relay pushes in market hours).
+  Dividends and splits stay in ex-date order on both: the date is what that list is for.
+
 ## Fri 4 Dec 2026, ~07:05 IST: sector, market value, revenue and profit on every Market list
 - Owner: "same for 52w high/low and other tabs like most active, circuits". Every company list under Market now shows
   them, read from the Gainers and losers rows: 52-week highs and lows, most active, circuits, an index's companies,

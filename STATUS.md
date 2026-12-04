@@ -3,6 +3,9 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Fri 4 Dec 2026: sort on every Market list (phone v93; dashboard after 15:30 IST)
+- Phone: Sort choice on each Market company list. Dashboard: column headings sort; pushed after the market closes.
+
 ## Fri 4 Dec 2026: every Market list with sector, market value, revenue, profit (phone v92, dashboard)
 - Check after the 08:05 insights run that `site/insights.json` movers has cols ending "mc", "rv", "pf" and rows filled.
 
