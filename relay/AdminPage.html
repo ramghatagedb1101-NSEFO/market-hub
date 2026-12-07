@@ -1116,8 +1116,9 @@ const EV_ICON = { rbi: '🏦', budget: '📜', election: '🗳️', fed: '🇺�
                   holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕' };
 function evIstToday(){ return new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); }
 function evCard(){
-  const t = evIstToday(), T = S.ins && S.ins.today, ev = (S.ins && S.ins.events) || [];
-  if (T && T.d === t) return { items: T.items || [], next: T.next || [] };
+  const t = evIstToday(), I = S.ins && S.ins.today, ev = (S.ins && S.ins.events) || [];
+  const T = I && (I.d === t ? I : I.ahead && I.ahead.d === t ? I.ahead : null);   // ahead: ready before the 08:05 run
+  if (T) return { items: T.items || [], next: T.next || [] };
   return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (Date.parse(e.d) - Date.parse(t)) / 864e5 <= 3) };
 }
 function evSeen(){ try { return localStorage.getItem('day_seen_' + evIstToday()) === '1'; } catch (x) { return false; } }
@@ -1130,8 +1131,9 @@ function evBanner(){
       esc(bDay(dayOf(e.d))) + ' · ' + esc(e.t) + '</b>' + (e.w ? ' · ' + esc(e.w) : '') + '</span></div>').join('');
 }
 function evShow(){
-  const C = evCard(); if (!C.items.length || document.getElementById('ev-ov')) return;
-  const big = C.items.filter(x => x.major), list = big.slice(1).concat(C.items.filter(x => !x.major)), hero = big[0], day = esc(bDay(dayOf(evIstToday())));
+  const C = evCard(), up = C.next.map(e => Object.assign({}, e, { t: bDay(dayOf(e.d)) + ' · ' + e.t, mine: false }));   // a quiet day still opens: what is coming
+  if (!(C.items.length + up.length) || document.getElementById('ev-ov')) return;
+  const big = C.items.filter(x => x.major), list = big.slice(1).concat(C.items.filter(x => !x.major), up), hero = big[0], day = esc(bDay(dayOf(evIstToday())));
   const ov = document.createElement('div'); ov.id = 'ev-ov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
   ov.innerHTML = '<div class="evk">' + (hero ? 'MARKET ALERT · TODAY' : 'TODAY IN THE MARKET') + '</div><div class="evi">' + (hero ? evIcon(hero) : '📅') + '</div>' +
     (hero ? '<div class="evt">' + esc(hero.t) + '</div>' + (hero.w ? '<div class="eva">' + esc(hero.w) + '</div>' : '') + (hero.hint ? '<div class="evh">' + esc(hero.hint) + '</div>' : '') : '<div class="evt">' + day + '</div>') +
@@ -1144,7 +1146,8 @@ function evShow(){
 function evAlert(){ if (!evSeen()) evShow(); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S.ins) return;
-  if (S.ins.today && S.ins.today.d < evIstToday()) { S.insLoading = false; insLoad(); } else evAlert();    // a new day: fetch the fresh card
+  const I = S.ins.today, t = evIstToday();
+  if (I && I.d < t && !(I.ahead && I.ahead.d === t)) { S.insLoading = false; insLoad(); } else evAlert();    // a new day: fetch the fresh card
 });
 function insLoad(){
   if (S.insLoading) return; S.insLoading = true;

@@ -1128,16 +1128,22 @@ def main() -> dict:
     # 4 Dec 2026 (owner: "daily give alerts something or the other will be there"): the day's card -- scheduled
     # market events, expiries, a holiday tomorrow, results and board meetings, IPOs, ex-dates of the owner's companies.
     # In insights.json for the dashboard and as the small site/today.json the phone reads when it opens.
-    def _card():
+    def _card(day=today):
         mc = {}
         try:
             ci = mov["cols"].index("mc")
             mc = {r[0]: r[ci] for r in mov["rows"]}
         except (KeyError, ValueError, TypeError):
             pass
-        return market_events.card(today, calendar=cal, ipos=ipo, corp=cact, personal=personal, names=names,
-                                  holidays=holidays.load(), expiring=market_events.expiring(today), size=mc)
+        return market_events.card(day, calendar=cal, ipos=ipo, corp=cact, personal=personal, names=names,
+                                  holidays=holidays.load(), expiring=market_events.expiring(day), size=mc)
     day_card = step("today", _card, market_events.card(today))
+    # 7 Dec 2026 (owner: "its not open"): this run is at 08:05, so before it the phone had no card for the day (Monday
+    # opened with Saturday's). The next session's card rides along as "ahead", so the card is there from midnight.
+    nxt = today + timedelta(days=1)
+    while not holidays.is_session(nxt):
+        nxt += timedelta(days=1)
+    day_card["ahead"] = step("today_ahead", lambda: _card(nxt), market_events.card(nxt))
     TODAY_FILE.parent.mkdir(parents=True, exist_ok=True)
     TODAY_FILE.write_text(json.dumps(day_card, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

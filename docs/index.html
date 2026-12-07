@@ -741,7 +741,8 @@
   function daySeen(){ try { return localStorage.getItem(daySeenKey()) === "1"; } catch(x){ return false; } }
   function dayCard(){
     const t = istToday(), ev = (FEED && FEED.events) || [];
-    if (TODAY && TODAY.d === t) return { items: TODAY.items || [], next: TODAY.next || [] };
+    const T = TODAY && (TODAY.d === t ? TODAY : TODAY.ahead && TODAY.ahead.d === t ? TODAY.ahead : null);   // ahead: ready before the 08:05 run
+    if (T) return { items: T.items || [], next: T.next || [] };
     return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3) };
   }
   // asked afresh each time (not from the bundle loaded at start), so an app left open overnight gets the new day's card
@@ -759,8 +760,9 @@
         <span><b>${esc(dayTxt(parseDay(e.d)))} · ${esc(e.t)}</b>${e.w ? " · " + esc(e.w) : ""}</span></div>`).join("");
   }
   function evShow(){
-    const C = dayCard(); if (!C.items.length || $("#ev-ov")) return;
-    const big = C.items.filter(x => x.major), rest = C.items.filter(x => !x.major), hero = big[0];
+    const C = dayCard(), up = C.next.map(e => Object.assign({}, e, { t: dayTxt(parseDay(e.d)) + " · " + e.t, mine: false }));   // a quiet day still opens: what is coming
+    if (!(C.items.length + up.length) || $("#ev-ov")) return;
+    const big = C.items.filter(x => x.major), rest = C.items.filter(x => !x.major).concat(up), hero = big[0];
     const ov = document.createElement("div");
     ov.id = "ev-ov"; ov.setAttribute("role", "alertdialog"); ov.setAttribute("aria-modal", "true");
     ov.innerHTML = `<div class="evk">${hero ? "MARKET ALERT · TODAY" : "TODAY IN THE MARKET"}</div><div class="evi">${hero ? evIcon(hero) : "📅"}</div>

@@ -2,6 +2,14 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Mon 7 Dec 2026, ~06:40 IST: the day's card is ready from midnight, and opens on quiet days too
+- Owner: "its not open" (06:17 IST). The day's card is made by the 08:05 run, so before it the phone held Saturday's card
+  and fell back to the short event list, which had nothing for Mon 7 Dec: no card. Now each run also writes the next
+  session's card ("ahead" in today.json and insights.json; Friday and Saturday write Monday's), and the phone and
+  dashboard use it until the morning run replaces it.
+- A day with nothing scheduled still opens the card, listing the big events of the next three days (today: the US Fed
+  decision, Thu 10 Dec). Phone v98; dashboard with the next relay deploy.
+
 ## Fri 4 Dec 2026, ~20:15 IST: the phone app updates itself when it comes back to the front
 - Owner: "i did not see any alert". The live app showed the card on a fresh open (checked in the owner's Chrome, 20:10
   IST), but a phone that keeps the app open in the background never loaded the new version: it ran the morning's copy,
