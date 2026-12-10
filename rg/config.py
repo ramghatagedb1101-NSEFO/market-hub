@@ -382,6 +382,10 @@ SECTOR_CAP_OVERRIDE = {"FINANCIAL SERVICES": 2}
 # that is the point of the cap. Five names in one sector is one bet with five
 # tickets that all realise together on a sector gap.
 CAP_COUNTS_OPEN_POSITIONS = True
+# 10 Dec 2026 (owner: "no F&O opportunities from last 1 month"): the book holds every past idea, taken or not, so the
+# sector limit hid stocks that had passed every test (HDFCBANK, RELIANCE and SBIN that morning). An idea over the limit
+# is now shown after the others, marked with the earlier ideas of its sector (hub/option_ideas.py); False = drop it.
+SECTOR_CAP_MARKS = True
 
 # ── Next 50 tiering (only meaningful when RG_UNIVERSE=nifty100) ───────
 # The expanded universe is NOT an equal pool. A NIFTY Next 50 name is a smaller,

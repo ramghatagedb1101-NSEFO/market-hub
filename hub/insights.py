@@ -36,7 +36,7 @@ from datetime import date, datetime, timedelta
 
 import requests
 
-from . import bhav, config, holidays, library, market_events
+from . import bhav, config, holidays, library, market_events, option_ideas
 from . import shareholding as shp
 
 OUT_FILE = config.SITE_DIR / "data" / "insights.json"
@@ -1135,8 +1135,8 @@ def main() -> dict:
             mc = {r[0]: r[ci] for r in mov["rows"]}
         except (KeyError, ValueError, TypeError):
             pass
-        return market_events.card(day, calendar=cal, ipos=ipo, corp=cact, personal=personal, names=names,
-                                  holidays=holidays.load(), expiring=market_events.expiring(day), size=mc)
+        return option_ideas.with_ideas(market_events.card(day, calendar=cal, ipos=ipo, corp=cact, personal=personal, names=names,
+                                                          holidays=holidays.load(), expiring=market_events.expiring(day), size=mc))
     day_card = step("today", _card, market_events.card(today))
     # 7 Dec 2026 (owner: "its not open"): this run is at 08:05, so before it the phone had no card for the day (Monday
     # opened with Saturday's). The next session's card rides along as "ahead", so the card is there from midnight.

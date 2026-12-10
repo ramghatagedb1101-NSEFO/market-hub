@@ -735,10 +735,12 @@
   // then a line on Home all day; the big events of the next three days get a line too.
   let TODAY = null;
   const EV_ICON = { rbi: "🏦", budget: "📜", election: "🗳️", fed: "🇺🇸", fed_open: "🇺🇸", us_cpi: "📈", us_jobs: "👷", expiry: "⏳",
-                    holiday: "🚫", result: "📊", results: "📊", meeting: "🗓️", exdate: "💰", ipo: "🆕" };
+                    holiday: "🚫", result: "📊", results: "📊", meeting: "🗓️", exdate: "💰", ipo: "🆕", idea: "💡" };
   const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const daySeenKey = () => "day_seen_" + istToday();
-  function daySeen(){ try { return localStorage.getItem(daySeenKey()) === "1"; } catch(x){ return false; } }
+  // what was seen today: "1", then the ids of the option ideas shown; an idea found later in the day opens the card again
+  const ideaIds = () => dayCard().items.filter(x => x.k === "idea").map(x => x.i);
+  function daySeen(){ try { const v = (localStorage.getItem(daySeenKey()) || "").split("~"); return v[0] === "1" && ideaIds().every(i => v.includes(i)); } catch(x){ return false; } }
   function dayCard(){
     const t = istToday(), ev = (FEED && FEED.events) || [];
     const T = TODAY && (TODAY.d === t ? TODAY : TODAY.ahead && TODAY.ahead.d === t ? TODAY.ahead : null);   // ahead: ready before the 08:05 run
@@ -746,9 +748,13 @@
     return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (parseDay(e.d) - parseDay(t)) / 864e5 <= 3) };
   }
   // asked afresh each time (not from the bundle loaded at start), so an app left open overnight gets the new day's card
-  async function loadToday(){
-    try { const r = await relayPost("app_data", { token: SESSION, files: ["today"] }); const t = r && r.files && r.files.today; TODAY = t && !t.error ? t : null; }
-    catch(e){ TODAY = null; }
+  let TODAY_AT = 0, STK = null;
+  async function loadToday(again){
+    try {
+      const r = await relayPost("app_data", { token: SESSION, files: again ? ["today", "stocks"] : ["today"] }), F = (r && r.files) || {};
+      TODAY = F.today && !F.today.error ? F.today : again ? TODAY : null; TODAY_AT = Date.now();
+      if (F.stocks && !F.stocks.error) { const was = STK || await getFile("stocks").catch(() => null); STK = F.stocks; if (!was || was.generated_at !== STK.generated_at) renderFno(); }
+    } catch(e){ if (!again) TODAY = null; }
   }
   const evIcon = x => EV_ICON[x.k] || "📣";
   function evBanner(){
@@ -770,14 +776,14 @@
       ${big.slice(1).concat(rest).length ? `<div class="evl">${big.slice(1).concat(rest).map((x, i) => `<div class="evr" style="animation-delay:${0.5 + i * 0.07}s"><span class="evri">${evIcon(x)}</span>
         <span class="evrt">${x.mine ? "★ " : ""}${esc(x.t)}${x.w ? `<span class="evrw">${esc(x.w)}</span>` : ""}</span></div>`).join("")}</div>` : ""}
       ${hero ? `<div class="evd">${esc(dayTxt(parseDay(istToday())))}</div>` : ""}<button type="button">Got it</button>`;
-    ov.querySelector("button").onclick = () => { try { localStorage.setItem(daySeenKey(), "1"); } catch(x){} ov.remove(); };
+    ov.querySelector("button").onclick = () => { try { localStorage.setItem(daySeenKey(), ["1", ...ideaIds()].join("~")); } catch(x){} ov.remove(); };
     document.body.appendChild(ov);
     if (hero && navigator.vibrate) try { navigator.vibrate([120, 80, 120]); } catch(x){}
   }
   function evAlert(){ evBanner(); if (!daySeen()) evShow(); }
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !FEED) return;
-    if (!TODAY || TODAY.d !== istToday()) await loadToday();
+    if (!TODAY || TODAY.d !== istToday() || Date.now() - TODAY_AT > 5 * 60e3) await loadToday(true);
     evAlert();
   });
 
@@ -922,6 +928,7 @@
   }
   function classifyClause(c){
     const t = c.toLowerCase();
+    if (t.includes("already an open")) return "held";
     if (t.includes("earnings")) return "earnings";
     if (t.includes("iv rank not measurable")) return "iv_unmeasurable";
     if (t.includes("iv rank")) return "iv_low";
@@ -938,7 +945,7 @@
   function screenGroup(d){
     const g = {};
     (d.diagnostics || []).forEach(x => {
-      if (x.status === "RECOMMENDED") return;
+      if (x.status !== "REJECTED" && x.status !== "ERROR") return;   // CANDIDATE = it is one of the ideas
       const seen = new Set();
       legClauses(x.detail).forEach(c => {
         const cat = classifyClause(c);
@@ -950,6 +957,7 @@
     return g;
   }
   const CAT_LABEL = {
+    held: "Already an open idea",
     earnings: "Earnings inside the contract window",
     iv_low: "IV rank below the 30 gate",
     iv_unmeasurable: "IV rank not measurable (data gap)",
@@ -984,37 +992,50 @@
       rows.map(r => `<tr><td>${esc(r.symbol)}</td><td title="${esc(r.clause)}" style="white-space:normal">${esc(shortReason(category, r.clause))}</td></tr>`).join("") +
       `</table>`;
   }
+  // Option ideas (10 Dec 2026, owner: "no F&O opportunities from last 1 month"): an idea stays here until its options
+  // expire, with its profit or loss if closed now (hub/option_ideas.py); it used to vanish at the next run.
+  const rs0 = v => "₹" + f(Math.abs(v), 0), rsPm = v => (v < 0 ? "−" : v > 0 ? "+" : "") + rs0(v);
+  const ideaNew = x => x.at.slice(0, 10) === istToday();
+  function optIdea(x){
+    const tag = (t, c) => `<span class="flag ${c}" style="margin-left:6px">${t}</span>`;
+    const tags = (x.done ? "" : ideaNew(x) ? tag("NEW", "g") : "") + (x.state === "stop" ? tag("AT STOP-LOSS", "r") : x.state === "target" ? tag("AT PROFIT TARGET", "g") : "");
+    const notes = [x.same && x.same.length ? "Same sector as " + x.same.join(", ") : "", x.done ? "" : x.limit ? "Use a limit order" : "", !x.done && x.res_est ? "Results date not confirmed" : ""].filter(Boolean).join(" · ");
+    return `<div class="reccard" style="padding:8px 0"><div class="row"><span class="l" style="color:var(--txt)"><b>${esc(x.s)}</b>${tags}</span>
+        <span class="r ${cls(x.pnl)}">${x.pnl == null ? "no price" : rsPm(x.pnl)}</span></div>
+      <div>${esc(x.view)}</div>
+      <div class="note mut">${esc(x.legs)} · ${x.lots} lot${x.lots > 1 ? "s" : ""} of ${f(x.lot)}</div>
+      <div class="note mut">Collect ${rs0(x.get)} · can lose up to ${rs0(x.risk)}${!x.done && x.margin ? " · margin about " + rs0(x.margin) : ""}</div>
+      <div class="note mut">Found ${esc(dayTxt(parseDay(x.at.slice(0, 10))))} · ${x.done ? "expired" : "expires"} ${esc(dayTxt(parseDay(x.exp)))}</div>
+      ${!x.done && x.stop != null && x.target != null ? `<div class="note mut">Costs ${x.cost == null ? "–" : f(x.cost, 2)} to close · take profit at ${f(x.target, 2)} · stop-loss at ${f(x.stop, 2)}</div>` : ""}
+      ${notes ? `<div class="note amb">${esc(notes)}</div>` : ""}</div>`;
+  }
+  function optIdeas(d){
+    const A = d.ideas || [], F = d.finished || [], N = 5, sum = a => a.reduce((t, x) => t + (x.pnl || 0), 0);
+    const won = F.filter(x => x.done === "WIN").length;
+    return `<div class="panel"><div class="ph"><span>Option ideas</span><span class="flag">${A.length} open${A.length ? " · " + rsPm(sum(A)) : ""}</span></div>
+      <div class="pb">${A.length ? A.slice(0, N).map(optIdea).join("") : '<div class="mut">No open ideas.</div>'}
+        ${A.length > N ? `<details><summary>See all · ${A.length - N} more</summary>${A.slice(N).map(optIdea).join("")}</details>` : ""}
+        ${F.length ? `<details><summary>Finished · ${won} won, ${F.length - won} lost · ${rsPm(sum(F))}</summary>${F.map(optIdea).join("")}</details>` : ""}
+        <div class="note mut" style="margin-top:8px">Profit or loss on paper if closed at the latest check, before charges.</div></div></div>`;
+  }
   function stockScreen(d){
     if (!d) return "";
     const g = screenGroup(d);
-    const recs = d.recommendations || [];
-    const catOrder = ["earnings", "iv_low", "zero_credit", "low_reward", "wide_spread", "delivery", "oi_wall", "low_pop", "iv_unmeasurable", "other"];
-    const counts = barRows([{ label: "Trades", v: recs.length, txt: String(recs.length) },
-      ...catOrder.filter(c => (g[c] || []).length).map(c => ({ label: CAT_LABEL[c].split(" (")[0].split(":")[0], v: g[c].length, txt: String(g[c].length) }))]);
+    const ideas = d.ideas || [];
+    const catOrder = ["held", "earnings", "iv_low", "zero_credit", "low_reward", "wide_spread", "delivery", "oi_wall", "low_pop", "iv_unmeasurable", "other"];
+    const counts = barRows([...catOrder.filter(c => (g[c] || []).length).map(c => ({ label: CAT_LABEL[c].split(" (")[0].split(":")[0], v: g[c].length, txt: String(g[c].length) }))]);
     const tiles = [
       tile("SCREENED", String(d.symbol_count || 0), "NIFTY 50" + (d.generated_at ? "<br>" + asSnap(d.generated_at) : ""), ""),
-      tile("TRADES", String(recs.length), recs.length ? "qualifying" : "none today", recs.length ? "up" : ""),
+      tile("OPEN IDEAS", String(ideas.length), (n => n ? n + " new today" : "none new today")(ideas.filter(ideaNew).length), ideas.some(ideaNew) ? "up" : ""),
       tile("INDIA VIX", d.india_vix != null ? f(d.india_vix, 2) : "–", "gate 30 on IV rank", "")
     ].join("");
-    const recRows = recs.map(r => {
-      const credit = r.net_credit != null ? f(r.net_credit, 2) : "–";
-      const pop = r.pop_pct != null ? f(r.pop_pct, 1) + "%" : "–";
-      const warn = r.fill_risk
-        ? `<div class="note amb">Needs a limit/combo order near mid -- a market order may not fill this credit.</div>` : "";
-      const exits = (r.stop_loss_debit != null && r.profit_target_debit != null)
-        ? `<div class="note mut">Stop-loss: exit if it costs ${f(r.stop_loss_debit,2)}+ to close. Profit target: exit once it costs ${f(r.profit_target_debit,2)} or less.</div>` : "";
-      return `<div class="reccard"><div class="row"><span class="l">${esc(r.symbol)} · ${esc(r.strategy || "")}${r.earnings_basis === "estimated" ? ' <span class="amb">· results date not confirmed</span>' : ""}</span>
-        <span class="r">${esc(r.expiry || "")} · credit ${credit} · POP ${pop}</span></div>${warn}${exits}</div>`;
-    }).join("");
     const rej = catOrder.filter(c => (g[c] || []).length)
       .map(c => `<details><summary>${esc(CAT_LABEL[c])} · ${g[c].length}</summary>${reasonTable(g[c], c)}</details>`).join("");
     const gen = d.generated_at ? (/[zZ]|[+-]\d{2}:?\d{2}$/.test(d.generated_at) ? d.generated_at : d.generated_at + "Z") : null;
     return `<div class="sec">NIFTY 50 stocks · option screen · ${esc(gen ? asSnap(gen) : "")}</div>
       <div class="glance">${tiles}</div>
-      <div class="panel"><div class="ph"><span>Why names were rejected</span><span class="flag">${d.symbol_count || 0} names</span></div>
+      <div class="panel" style="margin-top:8px"><div class="ph"><span>Why names were rejected</span><span class="flag">${d.symbol_count || 0} names</span></div>
         <div class="pb">${counts}</div></div>
-      <div class="panel" style="margin-top:8px"><div class="ph"><span>Qualifying trades</span><span class="flag">${recs.length}</span></div>
-        <div class="pb">${recRows || '<div class="mut">No trade passes every gate today -- see the breakdown below for why.</div>'}</div></div>
       <div class="panel" style="margin-top:8px"><div class="ph"><span>Rejected names</span></div>
         <div class="pb">${rej || '<div class="mut">None.</div>'}</div></div>`;
   }
@@ -1118,8 +1139,8 @@
     const score = await scorePanel();
     // 16 Nov 2026: the index option trades (hub/fno.py) are gone: tested on 2024-2026 ICICI minutes they lost money
     let S = null;
-    try { S = await getFile("stocks"); } catch(e) { S = null; }
-    el.innerHTML = exp + score + stockScreen(S) +
+    try { S = STK || await getFile("stocks"); } catch(e) { S = null; }
+    el.innerHTML = (S ? optIdeas(S) : "") + exp + score + stockScreen(S) +
       `<div class="foot">Model suggestions. Premiums are last traded prices. Check margin and your own risk limits before placing anything.</div>`;
   }
 
@@ -2597,7 +2618,7 @@
   }
   async function refreshAll(){
     if (!SESSION) return;
-    BUNDLE = null;
+    BUNDLE = null; STK = null;
     await init(); await renderFno(); await renderBrief(); await liveTick();
     if ($("#mb").classList.contains("on")) renderIdeas();
     renderToday();

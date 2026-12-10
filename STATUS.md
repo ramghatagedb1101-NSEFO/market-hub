@@ -3,6 +3,10 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Thu 10 Dec 2026: stock option ideas kept, emailed, checked in market hours (phone v99, `option-ideas.yml`)
+- Check Fri 11 Dec 2026: `option-ideas.yml` started at 10:07 and 14:07 IST by the trading machine; `site/stocks.json` "ideas" has
+  fresh profit or loss; any new idea reached the email and the day's card. First settlement on the new rule: Tue 29 Dec 2026.
+
 ## Mon 7 Dec 2026: daily "Today in the market" card live, ready from midnight (next session's card written the day before) and shown on quiet days with what is coming (phone v98, dashboard and email: relay)
 - Checked 20:30 IST in the owner's Chrome on the live phone app: full card (RBI, US jobs 19:00 IST, five IPOs). The
   phone now reloads itself when a new version is installed; a phone still on an older copy needs one full close and reopen.

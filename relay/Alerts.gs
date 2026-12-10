@@ -5,9 +5,10 @@
  *   watchlist moves      doGet mode=watch_check from the live-quotes job, every 5 minutes in market hours:
  *                        a move of 4% or more since yesterday's close, once per company per day, and
  *                        again at 8%; several companies in one check share one email
+ *   option ideas         doPost mode=ideas from the stock option screen (hub/option_ideas.py), as each new one is found
  *   price alerts         the owner's own levels (PriceAlerts.gs), in the same check (3 Dec 2026)
  * Each can be switched off on the dashboard (Overview, "Email alerts"); the switches are the script
- * properties ALERT_DIGEST and ALERT_MOVES ('off' = off, anything else = on).
+ * properties ALERT_DIGEST, ALERT_MOVES and ALERT_IDEAS ('off' = off, anything else = on).
  */
 const MOVE_STEPS = [4, 8];
 
@@ -19,12 +20,12 @@ function alertMail_(subject, body) {
 
 function adminAlertSettings(token) {
   if (!sessionValid_(token)) return { error: 'session_expired' };
-  return { digest: alertOn_('ALERT_DIGEST'), moves: alertOn_('ALERT_MOVES') };
+  return { digest: alertOn_('ALERT_DIGEST'), moves: alertOn_('ALERT_MOVES'), ideas: alertOn_('ALERT_IDEAS') };
 }
 
 function adminAlertToggle(token, name) {
   if (!sessionValid_(token)) return { error: 'session_expired' };
-  const prop = { digest: 'ALERT_DIGEST', moves: 'ALERT_MOVES' }[name];
+  const prop = { digest: 'ALERT_DIGEST', moves: 'ALERT_MOVES', ideas: 'ALERT_IDEAS' }[name];
   if (!prop) return { error: 'unknown alert' };
   PropertiesService.getScriptProperties().setProperty(prop, alertOn_(prop) ? 'off' : 'on');
   return adminAlertSettings(token);
@@ -67,6 +68,35 @@ function sendDigest_(key, body) {
     : 'Market Hub today: ' + items.length + ' update' + (items.length > 1 ? 's' : '');
   alertMail_(subj, lines.join('\n'));
   return { ok: true, sent: true };
+}
+
+/** New stock option ideas (10 Dec 2026, owner: 11 ideas in a month went unseen). Each idea is emailed once. */
+function sendIdeas_(key, body) {
+  const props = PropertiesService.getScriptProperties();
+  const relayKey = props.getProperty('RELAY_KEY') || '';
+  if (!relayKey || key !== relayKey) return { error: 'forbidden' };
+  let all;
+  try { all = JSON.parse(body).ideas || []; } catch (e) { return { error: 'bad JSON body' }; }
+  if (!alertOn_('ALERT_IDEAS')) return { ok: true, sent: false, reason: 'switched off' };
+  let done = [];
+  try { done = JSON.parse(props.getProperty('IDEAS_SENT') || '[]'); } catch (e) { done = []; }
+  const xs = all.filter(x => done.indexOf(x.id) < 0);
+  if (!xs.length) return { ok: true, sent: true, reason: 'already sent' };
+  const rs = v => 'Rs ' + Number(v).toLocaleString('en-IN');
+  const lines = [];
+  xs.forEach(x => {
+    lines.push(x.s + ': ' + x.view.charAt(0).toLowerCase() + x.view.slice(1) + ' until ' + x.exp_t);
+    lines.push('  ' + x.legs + ' (' + x.lots + (x.lots > 1 ? ' lots' : ' lot') + ' of ' + x.lot + ')');
+    lines.push('  Collect ' + rs(x.get) + ', can lose up to ' + rs(x.risk) + (x.margin ? ', margin about ' + rs(x.margin) : ''));
+    if (x.same && x.same.length) lines.push('  Same sector as ' + x.same.join(', '));
+    if (x.limit) lines.push('  Use a limit order');
+    if (x.res_est) lines.push('  Results date not confirmed');
+    lines.push('');
+  });
+  lines.push('Found at ' + xs[0].at_t + '. Check the live price first. Details on the phone app, F&O tab.');
+  alertMail_('New option idea' + (xs.length > 1 ? 's' : '') + ': ' + xs.map(x => x.s).join(', '), lines.join('\n'));
+  props.setProperty('IDEAS_SENT', JSON.stringify(done.concat(xs.map(x => x.id)).slice(-60)));
+  return { ok: true, sent: true, n: xs.length };
 }
 
 /** Watchlist moves; Kite's OHLC quote carries the previous close, so the move is today's. */

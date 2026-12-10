@@ -2,6 +2,22 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 10 Dec 2026, ~16:00 IST: stock option ideas stay on screen, are emailed, and are looked for in market hours
+- Owner: "no F&O opportunities from last 1 month. what is going on???" The screen had found 11 ideas between 12 and 25 Nov;
+  each was on screen only until the next run, which dropped it as "already open" and showed "No trade passes". Nothing was
+  emailed, the regular runs are after the close (18:05, 20:30), and the sector limit counted every past idea as a trade
+  held: on 10 Dec HDFCBANK, RELIANCE and SBIN passed every other test and were hidden.
+- Now (owner said yes to all four): an idea stays until its options expire, with the day found and its profit or loss if
+  closed now, finished ones with their result (`hub/option_ideas.py`; phone F&O tab, dashboard Option ideas); a new one is
+  emailed once (relay `mode=ideas`, own switch under Email alerts) and goes on the day's card, which opens again for an idea
+  found later in the day; `option-ideas.yml` runs the screen at 10:07 and 14:07; an idea over the sector limit is shown
+  after the others, marked "Same sector as ..." (`SECTOR_CAP_MARKS`).
+- The pricing tests are unchanged: none since 25 Nov because January options (at least 30 days) are still thinly traded and
+  India VIX fell from 17.7 to 14.3.
+- Finished ideas now settle on the expiry-day close (the setting existed, nothing read it); the five settled before used
+  the next session's price.
+- An idea was also listed under "Why names were rejected" ("Other") while it was showing; fixed. Phone v99.
+
 ## Mon 7 Dec 2026, ~06:40 IST: the day's card is ready from midnight, and opens on quiet days too
 - Owner: "its not open" (06:17 IST). The day's card is made by the 08:05 run, so before it the phone held Saturday's card
   and fell back to the short event list, which had nothing for Mon 7 Dec: no card. Now each run also writes the next

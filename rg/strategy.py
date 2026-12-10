@@ -809,7 +809,7 @@ def _apply_caps(picks, score_of=None, *, max_per_sector=None, max_recos=None,
 
     held = dict(open_counts or {}) if config.CAP_COUNTS_OPEN_POSITIONS else {}
     ordered = sorted(picks, key=_rank)
-    selected, drops, sector_count = [], {}, dict(held)
+    selected, drops, sector_count, crowded = [], {}, dict(held), []
     for sp in ordered:
         sector = sector_of(sp["symbol"])
         if (sp["symbol"], str(sp.get("expiry"))) in open_keys:
@@ -824,6 +824,9 @@ def _apply_caps(picks, score_of=None, *, max_per_sector=None, max_recos=None,
             continue
         cap = _sector_cap_for(sector, max_per_sector)
         count = sector_count.get(sector, 0)
+        if count >= cap and config.SECTOR_CAP_MARKS and max_per_sector is None:
+            crowded.append(sp)                  # shown after the others, marked (see config.SECTOR_CAP_MARKS)
+            continue
         if count >= cap:
             is_override = max_per_sector is None and sector in config.SECTOR_CAP_OVERRIDE
             reason = (f"sector cap: {sector} already at capacity ({count}/{cap} "
@@ -840,6 +843,11 @@ def _apply_caps(picks, score_of=None, *, max_per_sector=None, max_recos=None,
             continue
         sector_count[sector] = count + 1
         selected.append(sp)
+    for sp in crowded:
+        if len(selected) >= max_recos:
+            drops[sp["symbol"]] = f"outside top {max_recos} by score"
+        else:
+            selected.append(sp)
     return selected, drops
 
 

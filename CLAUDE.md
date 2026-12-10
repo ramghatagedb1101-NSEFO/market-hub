@@ -22,7 +22,7 @@ top of `CHANGELOG.md` (what changed recently and why) before changing anything.
 | Trading program (paper) | `trader/` (this repo), running on the Oracle machine `market-hub-trader` as `trader.service`; set-up files `infra/trader/` |
 | ICICI fixed address | 130.210.31.37, a reserved Oracle address on `market-hub-trader` since 14 Nov 2026 (`breeze.yml` tunnels through it as `ubuntu`; `oci-ip.yml` checks / moves it). `market-hub-ip` no longer has it |
 
-Key workflows: `library.yml` (stock library, daily 06:15 IST, chains itself), `daily.yml` (forecasts),
+Key workflows: `library.yml` (stock library, daily 06:15 IST, chains itself), `daily.yml` (forecasts), `option-ideas.yml` (stock option ideas, 10:07 / 14:07 IST; `hub/option_ideas.py`),
 `breeze.yml` (ICICI minute history, 16:00 / 21:00 IST, needs the day's ICICI sign-in), `algo-sync.yml` (strategies to the
 trading machine, its journals back, `site/algo.json`; every 10 min in market hours and on every switch from the
 dashboard), `strategy-backtest.yml` (a builder strategy's back-test, started from the dashboard; normally run on the trading machine's

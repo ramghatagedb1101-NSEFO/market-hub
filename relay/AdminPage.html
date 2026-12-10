@@ -1113,7 +1113,7 @@ function briefBars(items){
 // holiday tomorrow, results, IPOs and your companies' dates. Full screen once a day in this browser (again when the tab
 // comes back until "Got it"), then a line on Today; the big events of the next three days get a line too. Same as the phone.
 const EV_ICON = { rbi: '🏦', budget: '📜', election: '🗳️', fed: '🇺🇸', fed_open: '🇺🇸', us_cpi: '📈', us_jobs: '👷', expiry: '⏳',
-                  holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕' };
+                  holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕', idea: '💡' };
 function evIstToday(){ return new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); }
 function evCard(){
   const t = evIstToday(), I = S.ins && S.ins.today, ev = (S.ins && S.ins.events) || [];
@@ -1121,7 +1121,9 @@ function evCard(){
   if (T) return { items: T.items || [], next: T.next || [] };
   return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (Date.parse(e.d) - Date.parse(t)) / 864e5 <= 3) };
 }
-function evSeen(){ try { return localStorage.getItem('day_seen_' + evIstToday()) === '1'; } catch (x) { return false; } }
+// what was seen today: "1", then the ids of the option ideas shown; an idea found later in the day opens the card again
+const evIdeas = () => evCard().items.filter(x => x.k === 'idea').map(x => x.i);
+function evSeen(){ try { const v = (localStorage.getItem('day_seen_' + evIstToday()) || '').split('~'); return v[0] === '1' && evIdeas().every(i => v.includes(i)); } catch (x) { return false; } }
 const evIcon = x => EV_ICON[x.k] || '📣';
 function evBanner(){
   const C = evCard(), big = C.items.filter(x => x.major), lead = big[0] || C.items[0], more = C.items.length - 1;
@@ -1140,18 +1142,21 @@ function evShow(){
     (list.length ? '<div class="evl">' + list.map((x, i) => '<div class="evr" style="animation-delay:' + (0.5 + i * 0.07) + 's"><span class="evri">' + evIcon(x) + '</span><span class="evrt">' +
       (x.mine ? '★ ' : '') + esc(x.t) + (x.w ? '<span class="evrw">' + esc(x.w) + '</span>' : '') + '</span></div>').join('') + '</div>' : '') +
     (hero ? '<div class="evd">' + day + '</div>' : '') + '<button type="button">Got it</button>';
-  ov.querySelector('button').onclick = () => { try { localStorage.setItem('day_seen_' + evIstToday(), '1'); } catch (x) {} ov.remove(); };
+  ov.querySelector('button').onclick = () => { try { localStorage.setItem('day_seen_' + evIstToday(), ['1'].concat(evIdeas()).join('~')); } catch (x) {} ov.remove(); };
   document.body.appendChild(ov);
 }
 function evAlert(){ if (!evSeen()) evShow(); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !S.ins) return;
   const I = S.ins.today, t = evIstToday();
-  if (I && I.d < t && !(I.ahead && I.ahead.d === t)) { S.insLoading = false; insLoad(); } else evAlert();    // a new day: fetch the fresh card
+  if ((I && I.d < t && !(I.ahead && I.ahead.d === t)) || Date.now() - (S.insAt || 0) > 30 * 60e3) {
+    S.fno = null; S.insLoading = false; insLoad(); } else evAlert();    // a new day: fetch the fresh card
 });
 function insLoad(){
   if (S.insLoading) return; S.insLoading = true;
-  call('adminInsights', token).then(d => { S.ins = (d && d.files && d.files.insights) || { error: (d && d.error) || 'not available' }; rerender(); evAlert(); })
+  call('adminInsights', token).then(d => { S.ins = (d && d.files && d.files.insights) || { error: (d && d.error) || 'not available' }; S.insAt = Date.now();
+    const T = d && d.files && d.files.today; if (T && T.d && !S.ins.error) S.ins.today = T;   // newer than the copy inside insights
+    rerender(); evAlert(); })
     .catch(e => { S.ins = { error: e.message }; rerender(); });
 }
 const INS = () => (S.ins && !S.ins.error) ? S.ins : null;
@@ -1622,31 +1627,48 @@ function fnoWait(v){
   if (S.fno.error) { v.innerHTML = errBlock('Not available yet: ' + S.fno.error); return true; }
   return false;
 }
-const FNO_CAT = { earnings: 'Earnings inside the contract window', iv_low: 'IV rank below the 30 gate', iv_unmeasurable: 'IV rank not measurable',
+const FNO_CAT = { held: 'Already an open idea', earnings: 'Earnings inside the contract window', iv_low: 'IV rank below the 30 gate', iv_unmeasurable: 'IV rank not measurable',
   delivery: 'Delivery below the 40% gate', zero_credit: 'Pays nothing at worst-case fill', low_reward: 'Credit too thin for the risk',
   oi_wall: 'Short strike not past the OI wall', wide_spread: 'Bid-ask too wide to trade safely', low_pop: 'Win probability too low', other: 'Other' };
 function fnoClause(c){ const t = c.toLowerCase();
-  return t.includes('earnings') ? 'earnings' : t.includes('iv rank not measurable') ? 'iv_unmeasurable' : t.includes('iv rank') ? 'iv_low' : t.includes('delivery') ? 'delivery'
+  return t.includes('already an open') ? 'held' : t.includes('earnings') ? 'earnings' : t.includes('iv rank not measurable') ? 'iv_unmeasurable' : t.includes('iv rank') ? 'iv_low' : t.includes('delivery') ? 'delivery'
     : t.includes('pays nothing') ? 'zero_credit' : t.includes('% of width <') ? 'low_reward' : t.includes('not beyond oi wall') ? 'oi_wall' : t.includes('bid-ask') ? 'wide_spread'
     : t.startsWith('pop ') ? 'low_pop' : 'other'; }
+// An idea stays listed until its options expire, with its profit or loss if closed now (10 Dec 2026, hub/option_ideas.py).
+const rsPm = v => (v < 0 ? '−' : v > 0 ? '+' : '') + '₹' + num(Math.abs(v), 0);
+const ideaNew = x => x.at.slice(0, 10) === evIstToday();
+function ideaRows(a){
+  return '<div style="overflow-x:auto"><table class="t"><tr><th class="l">Stock</th><th class="l">Trade</th><th>Collect</th><th>Can lose</th><th class="l">Dates</th><th>Profit or loss</th></tr>' + a.map(x => {
+    const tag = x.done ? '' : (ideaNew(x) ? ' <span class="chip up">New</span>' : '') + (x.state === 'stop' ? ' <span class="chip down">At stop-loss</span>' : x.state === 'target' ? ' <span class="chip up">At profit target</span>' : '');
+    const notes = [x.same && x.same.length ? 'Same sector as ' + x.same.join(', ') : '', !x.done && x.limit ? 'Use a limit order' : '', !x.done && x.res_est ? 'Results date not confirmed' : ''].filter(Boolean).join(' · ');
+    const small = t => '<div class="muted" style="font-size:12px">' + t + '</div>';
+    return '<tr><td class="l"><b>' + esc(x.s) + '</b>' + tag + '</td><td class="l" style="white-space:normal;min-width:230px;padding-top:8px;padding-bottom:8px">' + esc(x.view) + small(esc(x.legs) + ' · ' + x.lots + (x.lots > 1 ? ' lots' : ' lot') + ' of ' + num(x.lot, 0)) +
+      (!x.done && x.stop != null && x.target != null ? small('Costs ' + (x.cost == null ? '–' : num(x.cost, 2)) + ' to close · take profit at ' + num(x.target, 2) + ' · stop-loss at ' + num(x.stop, 2)) : '') + (notes ? small(esc(notes)) : '') +
+      '</td><td class="num">₹' + num(x.get, 0) + '</td><td class="num">₹' + num(x.risk, 0) + '</td><td class="l" style="font-size:12px">Found ' + esc(bDay(dayOf(x.at.slice(0, 10)))) + '<br>' + (x.done ? 'Expired ' : 'Expires ') + esc(bDay(dayOf(x.exp))) + '</td><td class="num ' + cls(x.pnl) + '">' + (x.pnl == null ? 'no price' : rsPm(x.pnl)) + '</td></tr>'; }).join('') + '</table></div>';
+}
+function ideaPanel(d){
+  const A = d.ideas || [], F = d.finished || [], N = 10, sum = a => a.reduce((t, x) => t + (x.pnl || 0), 0), won = F.filter(x => x.done === 'WIN').length;
+  return '<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>Option ideas</h3><span class="muted" style="font-size:12px">' + A.length + ' open' + (A.length ? ' · ' + rsPm(sum(A)) : '') + '</span></div>' +
+    (A.length ? ideaRows(A.slice(0, N)) : '<div class="panel-b muted">No open ideas.</div>') +
+    '<div class="panel-b">' + (A.length > N ? '<details><summary>See all · ' + (A.length - N) + ' more</summary>' + ideaRows(A.slice(N)) + '</details>' : '') +
+    (F.length ? '<details><summary>Finished · ' + won + ' won, ' + (F.length - won) + ' lost · ' + rsPm(sum(F)) + '</summary>' + ideaRows(F) + '</details>' : '') +
+    '<div class="muted" style="font-size:12px;margin-top:8px">Profit or loss on paper if closed at the latest check, before charges.</div></div></div>';
+}
 function pageFnoStocks(){
   const v = $('view'); if (fnoWait(v)) return;
   const d = S.fno.stocks || {};
   if (d.error) { v.innerHTML = errBlock('No stock option screen yet: ' + d.error); return; }
-  const recs = d.recommendations || [], g = {};
-  (d.diagnostics || []).forEach(x => { if (x.status === 'RECOMMENDED') return; const seen = {};
+  const ideas = d.ideas || [], g = {};
+  (d.diagnostics || []).forEach(x => { if (x.status !== 'REJECTED' && x.status !== 'ERROR') return;   // CANDIDATE = one of the ideas
+    const seen = {};
     (x.detail || '').split(/;\s*(?=call-side)/i).map(c => c.trim()).filter(Boolean).forEach(c => { const k = fnoClause(c); if (seen[k]) return; seen[k] = 1; (g[k] = g[k] || []).push({ s: x.symbol, c: c }); }); });
-  const order = ['earnings', 'iv_low', 'zero_credit', 'low_reward', 'wide_spread', 'delivery', 'oi_wall', 'low_pop', 'iv_unmeasurable', 'other'].filter(k => (g[k] || []).length);
+  const order = ['held', 'earnings', 'iv_low', 'zero_credit', 'low_reward', 'wide_spread', 'delivery', 'oi_wall', 'low_pop', 'iv_unmeasurable', 'other'].filter(k => (g[k] || []).length);
   const gen = d.generated_at ? (/[zZ]|[+-]\d{2}:?\d{2}$/.test(d.generated_at) ? d.generated_at : d.generated_at + 'Z') : null;
-  v.innerHTML = '<div class="page-head"><div><p class="sub">Every NIFTY 50 stock screened for a credit spread; a trade shows only when it passes every gate.' +
+  v.innerHTML = '<div class="page-head"><div><p class="sub">Every NIFTY 50 stock screened four times a day; one that passes every test becomes an idea.' +
     (gen ? ' ' + esc(bSnap(gen)) + '.' : '') + '</p></div></div>' +
-    '<div class="grid g4" style="margin-bottom:14px">' + [['Screened', d.symbol_count || 0], ['Trades', recs.length], ['India VIX', d.india_vix != null ? num(d.india_vix, 2) : '–']]
+    '<div class="grid g4" style="margin-bottom:14px">' + [['Screened', d.symbol_count || 0], ['Open ideas', ideas.length], ['India VIX', d.india_vix != null ? num(d.india_vix, 2) : '–']]
       .map(([k, x]) => '<div class="panel kpi"><div class="k">' + k + '</div><div class="v">' + x + '</div></div>').join('') + '</div>' +
-    '<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>Qualifying trades</h3></div>' +
-      (recs.length ? '<table class="t"><tr><th class="l">Stock</th><th class="l">Trade</th><th>Expiry</th><th>Credit</th><th>Win chance</th><th class="l">Exit</th></tr>' +
-        recs.map(r => '<tr><td class="l"><b>' + esc(r.symbol) + '</b></td><td class="l">' + esc(r.strategy || '') + (r.earnings_basis === 'estimated' ? ' · results date not confirmed' : '') + (r.fill_risk ? ' · use a limit order near mid' : '') + '</td><td class="num">' + esc(r.expiry || '') + '</td><td class="num">' + (r.net_credit != null ? num(r.net_credit, 2) : '–') + '</td><td class="num">' + (r.pop_pct != null ? num(r.pop_pct, 1) + '%' : '–') + '</td><td class="l muted">' +
-          (r.stop_loss_debit != null && r.profit_target_debit != null ? 'stop at ' + num(r.stop_loss_debit, 2) + ', target ' + num(r.profit_target_debit, 2) : '') + '</td></tr>').join('') + '</table>'
-        : '<div class="panel-b muted">No trade passes every gate today.</div>') + '</div>' +
+    ideaPanel(d) +
     '<div class="panel"><div class="panel-h"><h3>Why names were rejected</h3><span class="muted" style="font-size:12px">' + (d.symbol_count || 0) + ' names</span></div><div class="panel-b">' +
       (order.length ? order.map(k => '<details><summary>' + esc(FNO_CAT[k]) + ' · ' + g[k].length + '</summary><table class="t">' +
         g[k].map(r => '<tr><td class="l"><b>' + esc(r.s) + '</b></td><td class="l" style="white-space:normal">' + esc(r.c) + '</td></tr>').join('') + '</table></details>').join('') : '<div class="muted">None.</div>') + '</div></div>' +
@@ -3883,7 +3905,8 @@ function alertsPanel(){
   const row = (k, on, label, note) => '<div style="display:flex;align-items:center;gap:12px;margin:6px 0"><div class="seg"><button class="' + (on ? 'on' : '') + '" onclick="alertToggle(\'' + k + '\')">' + (on ? 'On' : 'Off') + '</button></div>' +
     '<span><b>' + label + '</b> <span class="muted" style="font-size:12.5px">' + note + '</span></span></div>';
   return head + row('digest', g.digest, 'Daily digest', 'each morning: Shortlist changes, filings, big moves, coming ex-dates') +
-    row('moves', g.moves, 'Watchlist moves', 'a starred company moves 4% or more in market hours (again at 8%)') + '</div></div>';
+    row('moves', g.moves, 'Watchlist moves', 'a starred company moves 4% or more in market hours (again at 8%)') +
+    row('ideas', g.ideas, 'Option ideas', 'each new NIFTY 50 stock option idea, when it is found') + '</div></div>';
 }
 function alertToggle(k){ call('adminAlertToggle', token, k).then(d => { S.alerts = d; rerender(); }).catch(e => { S.alerts = { error: e.message }; rerender(); }); }
 

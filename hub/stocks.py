@@ -22,7 +22,7 @@ import json
 import os
 from datetime import datetime, timezone
 
-from . import config
+from . import config, option_ideas
 
 STOCKS_FILE = config.SITE_DIR / "data" / "stocks.json"
 # Run history (8 Oct 2026): STOCKS_FILE is overwritten by every run, including manual re-dispatches
@@ -66,11 +66,15 @@ MIN_SETTLED_FOR_WIN_RATE = 10   # below this, publish counts only -- see MIN_N o
 
 
 def _settle_fn(position: dict):
-    """tracker.evaluate_closed()'s settle_fn: the underlying's LTP, for a position whose expiry has
-    already passed (rg/config.py's SETTLE_WITH_HISTORICAL documents this as the intended approach).
+    """tracker.evaluate_closed()'s settle_fn: the underlying's close on the expiry day (rg/config.py
+    SETTLE_WITH_HISTORICAL; wired in 10 Dec 2026 -- until then every idea settled on the next run's price), else its LTP.
     Returns (0, note) on any failure -- evaluate_closed() leaves the position OPEN and tries again next
     run rather than settling it on a bad read."""
-    from rg import market_data
+    from rg import config as rc, market_data
+    if rc.SETTLE_WITH_HISTORICAL:
+        close = market_data.get_expiry_close(position["symbol"], position["expiry"])
+        if close:
+            return close, f"settled on the expiry-day close {close}"
     try:
         spot = market_data.get_equity_spot(position["symbol"])["last"]
     except Exception as exc:
@@ -169,12 +173,25 @@ def main() -> dict:
         open_counts=open_counts, open_keys=open_keys, india_vix=vix)
     print(f"[STOCKS] {len(recos)} recommendation(s) from {len(symbols)} symbol(s)")
 
+    shown = {}
     if not replaying:
+        had = {p["id"] for p in tracker._load()["positions"]}
         admitted = tracker.record_new(recos)
         print(f"[STOCKS] tracker: added {admitted['added']}, skipped {admitted['skipped']} "
               f"(already open), rejected {admitted['rejected']}")
         for note in admitted["notes"]:
             print(f"  [STOCKS] {note}")
+        # Every open idea stays on screen with its profit or loss now; new ones are emailed (10 Dec 2026)
+        from rg import mtm
+        book = tracker._load()
+        for p in book["positions"]:
+            if p["id"] not in had:
+                p["mail"] = "due"
+        shown = option_ideas.build(book["positions"], mtm.live_mark, market_data.get_sector)
+        print(f"[STOCKS] ideas: {len(shown['ideas'])} open, {len(shown['finished'])} finished; "
+              f"emailed {option_ideas.mail(book['positions'], shown['ideas'])}")
+        tracker._save(book)
+        option_ideas.update_card(shown["ideas"])
         track_record = _track_record()
         TRACK_RECORD_FILE.parent.mkdir(parents=True, exist_ok=True)
         TRACK_RECORD_FILE.write_text(json.dumps(track_record, indent=2, default=str), encoding="utf-8")
@@ -190,6 +207,7 @@ def main() -> dict:
         "macro_source": macro.get("source"),
         "recommendation_count": len(recos),
         "recommendations": recos,
+        **shown,
         "diagnostics": diagnostics,
         "portfolio_caps": cap_rows,
     }

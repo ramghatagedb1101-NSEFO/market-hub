@@ -59,6 +59,7 @@ SCHEDULE: dict[str, list[tuple[tuple[int, ...], list[str]]]] = {
     "market-loop.yml": [(WEEKDAYS, ["08:45", "11:45"])],
     "expiry-tape.yml": [(WEEKDAYS, ["09:08", "12:33"])],
     "close-estimate.yml": [(WEEKDAYS, ["09:20", "11:00", "13:00", "14:45"])],
+    "option-ideas.yml": [(WEEKDAYS, ["10:07", "14:07"])],
     "expiry-theta.yml": [((0, 1), ["10:00", "12:30", "14:45"])],
     "algo-sync.yml": [(WEEKDAYS, _every(10, "08:30", "15:20") + ["15:35", "16:10"])],
     # breeze.yml: no longer started (27 Nov 2026): the ICICI history download finished; manual runs only.

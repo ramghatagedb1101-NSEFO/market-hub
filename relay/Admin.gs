@@ -274,7 +274,7 @@ function adminFno(token) {
 
 /** Insights (16 Oct 2026, hub/insights.py): risk flags, calendar, filings, insider trades, positions, grades, alerts and more. */
 function adminInsights(token) {
-  return appData_(token, ['insights']);
+  return appData_(token, ['insights', 'today']);   // today: the day's card, kept current between insights runs (10 Dec 2026)
 }
 
 /** Dashboard Overview (15 Oct 2026): the phone's Brief tab files, so both show the same brief. */

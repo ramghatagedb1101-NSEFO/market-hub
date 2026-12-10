@@ -1,0 +1,78 @@
+name: option-ideas
+
+# The NIFTY 50 stock option screen in market hours (10 Dec 2026, owner: no ideas seen for a month; the daily job runs it
+# only at 18:05 and 20:30, after the close). Same screen (hub/stocks.py); a new idea is emailed at once.
+on:
+  schedule:
+    - cron: "37 4 * * 1-5"     # 10:07 IST
+    - cron: "37 8 * * 1-5"     # 14:07 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 14 Nov 2026: GitHub started scheduled runs 6-9 hours late from 6 Nov. The trading machine starts this job on time
+  # through the relay (trader/kicker.py); the schedule above is the backup and stops here when the machine did it.
+  gate:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.g.outputs.skip }}
+    steps:
+      - id: g
+        env:
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+          RELAY_KEY: ${{ secrets.RELAY_KEY }}
+        run: |
+          r=$(curl -s -L -G --max-time 60 "$RELAY_URL" --data-urlencode "mode=kick_seen" --data-urlencode "wf=option-ideas.yml" --data-urlencode "key=$RELAY_KEY" || true)
+          skip=$(printf '%s' "$r" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("yes" if d.get("alive") and d.get("last_ok") else "no")' 2>/dev/null || echo no)
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          if [ "$skip" = yes ]; then echo "::notice title=late schedule skipped::the trading machine started this job on time"; else echo "machine clock not confirmed: running as scheduled"; fi
+
+  screen:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'yes' }}
+    concurrency:                # the daily job's group: both write the private repo's stocks files
+      group: daily-forecast
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Bring the private data (site/, state/) from the private repo
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: python -m hub.site_data pull
+      - name: Fetch today's Kite access token from the relay
+        env:
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+          RELAY_KEY: ${{ secrets.RELAY_KEY }}
+        run: |
+          if ! python -c "import sys; from datetime import datetime; from hub import config, holidays; sys.exit(0 if holidays.is_session(datetime.now(config.IST).date()) else 1)"; then
+            echo "::notice::the market is closed today"; exit 0; fi
+          for attempt in 1 2 3 4; do
+            TOKEN=$(curl -sSL -G "$RELAY_URL" --data-urlencode "mode=token" --data-urlencode "key=$RELAY_KEY" \
+              | python -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)
+            [ -n "$TOKEN" ] && break
+            sleep $((attempt * 5))
+          done
+          if [ -n "$TOKEN" ]; then echo "::add-mask::$TOKEN"; echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"; else echo "::warning::no Kite login today: not screened"; fi
+      - name: Screen and email new ideas
+        if: env.KITE_ACCESS_TOKEN != ''
+        env:
+          KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+          RELAY_KEY: ${{ secrets.RELAY_KEY }}
+        run: python -m hub.stocks
+      - name: Save to the private repo
+        if: always() && env.KITE_ACCESS_TOKEN != ''
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        run: python -m hub.site_data push "option ideas $(TZ=Asia/Kolkata date +'%F %H:%M')"
