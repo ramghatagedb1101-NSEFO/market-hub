@@ -85,7 +85,9 @@ function newsJudge_(topic, items, now) {
   fresh.forEach(x => { const s = x.src.trim(); if (srcs.indexOf(s) < 0) srcs.push(s); });
   if (srcs.length < NEWS_MIN_SOURCES_) return null;
   const first = fresh.slice().sort((a, b) => a.at - b.at)[0];
-  const lead = fresh.filter(x => /reuters|press trust|pti|ani\b/i.test(x.src)).sort((a, b) => a.at - b.at)[0] || first;
+  // the latest wire headline (the story as it stands: "will sign" at 01:14, "sign" by morning, 15 Dec 2026), else the latest
+  const byNew = fresh.slice().sort((a, b) => b.at - a.at);
+  const lead = byNew.filter(x => /reuters|press trust|pti|\bani\b/i.test(x.src))[0] || byNew[0];
   return { k: 'news', topic: topic.k, i: topic.k + '-' + Utilities.formatDate(new Date(first.at), 'Asia/Kolkata', 'yyyyMMddHHmm'),
            t: lead.title, u: lead.link, at: first.at, srcs: srcs.slice(0, 6), n: srcs.length, hint: topic.hint, major: true };
 }
@@ -113,7 +115,7 @@ function newsCheck_(force) {
     if (!story) return;
     const prev = kept.filter(x => x.topic === t.k).sort((a, b) => b.at - a.at)[0];
     if (prev && story.at - prev.at < NEWS_QUIET_H_ * 3600e3) {   // the same story: keep the count of outlets current
-      prev.n = Math.max(prev.n, story.n); return;
+      prev.n = Math.max(prev.n, story.n); prev.srcs = story.srcs; prev.t = story.t; prev.u = story.u; return;
     }
     kept.push(story); found.push(story);
   });
