@@ -26,6 +26,7 @@ function kick_(p) {
   if (!kickKeyOk_(p)) return { error: 'key does not match RELAY_KEY' };
   const props = PropertiesService.getScriptProperties();
   props.setProperty('KICK_SEEN', String(Date.now()));
+  try { newsCheck_(false); } catch (e) { /* the news never holds up the kick (News.gs) */ }
   const wfs = String(p.wf || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!wfs.length) return { ok: true, started: {} };
   const repo = props.getProperty('GH_REPO'), pat = props.getProperty('GH_PAT');

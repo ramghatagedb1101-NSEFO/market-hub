@@ -65,6 +65,8 @@ through `set-login.sh`.
   program, through the IB gateway on `market-hub-trader` (API on the machine only). NSE shares and F&O data are
   "Fee Waived"; no BSE (no SENSEX options). The program refuses any account not starting "DU". The paper username and
   account number stay out of this public repo. IBKR allows one session: no IBKR web / app login in market hours.
+- **Google News RSS** (free, no key): sector news counts (`hub/sector_news.py`) and the big-news alerts on the day's card
+  (`relay/News.gs`, 15 Dec 2026). Alerts only; the trading program reads official data only.
 - **AI summaries**: Google Gemini free tier (`hub/summaries.py`), not Anthropic, unless the owner says so.
 
 ## Making changes

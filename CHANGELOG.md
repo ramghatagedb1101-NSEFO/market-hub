@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Tue 15 Dec 2026, ~08:00 IST: big market news on the day's card and by email (phone v100, relay)
+- Owner: "US trade deal is signed but the news alert shows nothing about it when i open the app!!!" The card lists only
+  events known in advance (hub/market_events.py); no news reached it. The India-US deal was signed overnight (first
+  report 01:19 IST).
+- Now (owner said yes): `relay/News.gs` reads Google News' free RSS for six topics (trade deals, tariffs, unscheduled RBI
+  moves, SEBI F&O rules, India-Pakistan/China conflict, big tax moves) on the trading machine's 10-minute call to the
+  relay, at most every 15 minutes, day and night. A topic fires only when 3 or more well-known outlets carry a matching
+  headline in the last 24 hours, and once per 36 hours per topic (a deal's tariff coverage counts as the trade story).
+  It leads the day's card (full screen again for news not yet seen, "Read the story" link) and is emailed (own switch,
+  "Market news", under Email alerts). Tested on the morning's real headlines: the deal fires once (14 outlets), the
+  other five topics stay quiet. Alerts only: the trading program and back-tests do not read news.
+
 ## Tue 15 Dec 2026, ~07:50 IST: an option idea no longer shows a false win from out-of-step prices
 - The 14 Dec evening run showed INFY's new idea costing -1.87 to close and "at profit target": after the close the two
   legs were priced from last trades made at different times. Closing a credit spread costs 0 to its width, so a cost

@@ -735,11 +735,12 @@
   // then a line on Home all day; the big events of the next three days get a line too.
   let TODAY = null;
   const EV_ICON = { rbi: "🏦", budget: "📜", election: "🗳️", fed: "🇺🇸", fed_open: "🇺🇸", us_cpi: "📈", us_jobs: "👷", expiry: "⏳",
-                    holiday: "🚫", result: "📊", results: "📊", meeting: "🗓️", exdate: "💰", ipo: "🆕", idea: "💡" };
+                    holiday: "🚫", result: "📊", results: "📊", meeting: "🗓️", exdate: "💰", ipo: "🆕", idea: "💡", news: "📰" };
   const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const daySeenKey = () => "day_seen_" + istToday();
   // what was seen today: "1", then the ids of the option ideas shown; an idea found later in the day opens the card again
-  const ideaIds = () => dayCard().items.filter(x => x.k === "idea").map(x => x.i);
+  const ideaIds = () => dayCard().items.filter(x => x.k === "idea" || x.k === "news").map(x => x.i);   // and big news (15 Dec 2026)
+  const evUrl = x => /^https:\/\//.test(x.u || "") ? x.u : "";
   function daySeen(){ try { const v = (localStorage.getItem(daySeenKey()) || "").split("~"); return v[0] === "1" && ideaIds().every(i => v.includes(i)); } catch(x){ return false; } }
   function dayCard(){
     const t = istToday(), ev = (FEED && FEED.events) || [];
@@ -772,9 +773,9 @@
     const ov = document.createElement("div");
     ov.id = "ev-ov"; ov.setAttribute("role", "alertdialog"); ov.setAttribute("aria-modal", "true");
     ov.innerHTML = `<div class="evk">${hero ? "MARKET ALERT · TODAY" : "TODAY IN THE MARKET"}</div><div class="evi">${hero ? evIcon(hero) : "📅"}</div>
-      ${hero ? `<div class="evt">${esc(hero.t)}</div>${hero.w ? `<div class="eva">${esc(hero.w)}</div>` : ""}${hero.hint ? `<div class="evh">${esc(hero.hint)}</div>` : ""}` : `<div class="evt">${esc(dayTxt(parseDay(istToday())))}</div>`}
+      ${hero ? `<div class="evt">${esc(hero.t)}</div>${hero.w ? `<div class="eva">${esc(hero.w)}</div>` : ""}${hero.hint ? `<div class="evh">${esc(hero.hint)}</div>` : ""}${evUrl(hero) ? `<a class="evh" style="color:#fff;text-decoration:underline" href="${esc(evUrl(hero))}" target="_blank" rel="noopener">Read the story</a>` : ""}` : `<div class="evt">${esc(dayTxt(parseDay(istToday())))}</div>`}
       ${big.slice(1).concat(rest).length ? `<div class="evl">${big.slice(1).concat(rest).map((x, i) => `<div class="evr" style="animation-delay:${0.5 + i * 0.07}s"><span class="evri">${evIcon(x)}</span>
-        <span class="evrt">${x.mine ? "★ " : ""}${esc(x.t)}${x.w ? `<span class="evrw">${esc(x.w)}</span>` : ""}</span></div>`).join("")}</div>` : ""}
+        <span class="evrt">${x.mine ? "★ " : ""}${evUrl(x) ? `<a href="${esc(evUrl(x))}" target="_blank" rel="noopener" style="color:inherit">${esc(x.t)}</a>` : esc(x.t)}${x.w ? `<span class="evrw">${esc(x.w)}</span>` : ""}</span></div>`).join("")}</div>` : ""}
       ${hero ? `<div class="evd">${esc(dayTxt(parseDay(istToday())))}</div>` : ""}<button type="button">Got it</button>`;
     ov.querySelector("button").onclick = () => { try { localStorage.setItem(daySeenKey(), ["1", ...ideaIds()].join("~")); } catch(x){} ov.remove(); };
     document.body.appendChild(ov);

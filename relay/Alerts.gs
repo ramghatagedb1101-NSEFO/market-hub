@@ -6,9 +6,10 @@
  *                        a move of 4% or more since yesterday's close, once per company per day, and
  *                        again at 8%; several companies in one check share one email
  *   option ideas         doPost mode=ideas from the stock option screen (hub/option_ideas.py), as each new one is found
+ *   market news          big unexpected news, from the machine's 10-minute call (News.gs, 15 Dec 2026)
  *   price alerts         the owner's own levels (PriceAlerts.gs), in the same check (3 Dec 2026)
  * Each can be switched off on the dashboard (Overview, "Email alerts"); the switches are the script
- * properties ALERT_DIGEST, ALERT_MOVES and ALERT_IDEAS ('off' = off, anything else = on).
+ * properties ALERT_DIGEST, ALERT_MOVES, ALERT_IDEAS and ALERT_NEWS ('off' = off, anything else = on).
  */
 const MOVE_STEPS = [4, 8];
 
@@ -20,12 +21,12 @@ function alertMail_(subject, body) {
 
 function adminAlertSettings(token) {
   if (!sessionValid_(token)) return { error: 'session_expired' };
-  return { digest: alertOn_('ALERT_DIGEST'), moves: alertOn_('ALERT_MOVES'), ideas: alertOn_('ALERT_IDEAS') };
+  return { digest: alertOn_('ALERT_DIGEST'), moves: alertOn_('ALERT_MOVES'), ideas: alertOn_('ALERT_IDEAS'), news: alertOn_('ALERT_NEWS') };
 }
 
 function adminAlertToggle(token, name) {
   if (!sessionValid_(token)) return { error: 'session_expired' };
-  const prop = { digest: 'ALERT_DIGEST', moves: 'ALERT_MOVES', ideas: 'ALERT_IDEAS' }[name];
+  const prop = { digest: 'ALERT_DIGEST', moves: 'ALERT_MOVES', ideas: 'ALERT_IDEAS', news: 'ALERT_NEWS' }[name];
   if (!prop) return { error: 'unknown alert' };
   PropertiesService.getScriptProperties().setProperty(prop, alertOn_(prop) ? 'off' : 'on');
   return adminAlertSettings(token);

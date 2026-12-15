@@ -231,6 +231,7 @@ function appData_(token, files) {
     try { out[n] = JSON.parse(res.getContentText()); } catch (err) { out[n] = { error: 'not valid JSON' }; }
   });
   if (names.indexOf('algo') >= 0) out.algo = algoWithLive_(out.algo);
+  if (names.indexOf('today') >= 0) out.today = todayWithNews_(out.today);   // big news (News.gs, 15 Dec 2026)
   return { files: out };
 }
 

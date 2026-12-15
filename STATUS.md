@@ -3,6 +3,10 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Tue 15 Dec 2026: big market news on the card and by email (`relay/News.gs`, phone v100)
+- Check over the next week: false alarms or missed big news; tune `NEWS_TOPICS_` / `NEWS_MIN_SOURCES_`.
+  `?mode=news_now&key=RELAY_KEY` runs the check at once and lists what is kept.
+
 ## Thu 10 Dec 2026: stock option ideas kept, emailed, checked in market hours (phone v99, `option-ideas.yml`)
 - Check Fri 11 Dec 2026: `option-ideas.yml` started at 10:07 and 14:07 IST by the trading machine; `site/stocks.json` "ideas" has
   fresh profit or loss; any new idea reached the email and the day's card. First settlement on the new rule: Tue 29 Dec 2026.

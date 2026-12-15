@@ -1113,7 +1113,7 @@ function briefBars(items){
 // holiday tomorrow, results, IPOs and your companies' dates. Full screen once a day in this browser (again when the tab
 // comes back until "Got it"), then a line on Today; the big events of the next three days get a line too. Same as the phone.
 const EV_ICON = { rbi: '🏦', budget: '📜', election: '🗳️', fed: '🇺🇸', fed_open: '🇺🇸', us_cpi: '📈', us_jobs: '👷', expiry: '⏳',
-                  holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕', idea: '💡' };
+                  holiday: '🚫', result: '📊', results: '📊', meeting: '🗓️', exdate: '💰', ipo: '🆕', idea: '💡', news: '📰' };
 function evIstToday(){ return new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); }
 function evCard(){
   const t = evIstToday(), I = S.ins && S.ins.today, ev = (S.ins && S.ins.events) || [];
@@ -1122,7 +1122,8 @@ function evCard(){
   return { items: ev.filter(e => e.d === t), next: ev.filter(e => e.major && e.d > t && (Date.parse(e.d) - Date.parse(t)) / 864e5 <= 3) };
 }
 // what was seen today: "1", then the ids of the option ideas shown; an idea found later in the day opens the card again
-const evIdeas = () => evCard().items.filter(x => x.k === 'idea').map(x => x.i);
+const evIdeas = () => evCard().items.filter(x => x.k === 'idea' || x.k === 'news').map(x => x.i);   // and big news (15 Dec 2026)
+const evUrl = x => /^https:\/\//.test(x.u || '') ? x.u : '';
 function evSeen(){ try { const v = (localStorage.getItem('day_seen_' + evIstToday()) || '').split('~'); return v[0] === '1' && evIdeas().every(i => v.includes(i)); } catch (x) { return false; } }
 const evIcon = x => EV_ICON[x.k] || '📣';
 function evBanner(){
@@ -1138,9 +1139,9 @@ function evShow(){
   const big = C.items.filter(x => x.major), list = big.slice(1).concat(C.items.filter(x => !x.major), up), hero = big[0], day = esc(bDay(dayOf(evIstToday())));
   const ov = document.createElement('div'); ov.id = 'ev-ov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
   ov.innerHTML = '<div class="evk">' + (hero ? 'MARKET ALERT · TODAY' : 'TODAY IN THE MARKET') + '</div><div class="evi">' + (hero ? evIcon(hero) : '📅') + '</div>' +
-    (hero ? '<div class="evt">' + esc(hero.t) + '</div>' + (hero.w ? '<div class="eva">' + esc(hero.w) + '</div>' : '') + (hero.hint ? '<div class="evh">' + esc(hero.hint) + '</div>' : '') : '<div class="evt">' + day + '</div>') +
+    (hero ? '<div class="evt">' + esc(hero.t) + '</div>' + (hero.w ? '<div class="eva">' + esc(hero.w) + '</div>' : '') + (hero.hint ? '<div class="evh">' + esc(hero.hint) + '</div>' : '') + (evUrl(hero) ? '<a class="evh" style="color:#fff;text-decoration:underline" href="' + esc(evUrl(hero)) + '" target="_blank" rel="noopener">Read the story</a>' : '') : '<div class="evt">' + day + '</div>') +
     (list.length ? '<div class="evl">' + list.map((x, i) => '<div class="evr" style="animation-delay:' + (0.5 + i * 0.07) + 's"><span class="evri">' + evIcon(x) + '</span><span class="evrt">' +
-      (x.mine ? '★ ' : '') + esc(x.t) + (x.w ? '<span class="evrw">' + esc(x.w) + '</span>' : '') + '</span></div>').join('') + '</div>' : '') +
+      (x.mine ? '★ ' : '') + (evUrl(x) ? '<a href="' + esc(evUrl(x)) + '" target="_blank" rel="noopener" style="color:inherit">' + esc(x.t) + '</a>' : esc(x.t)) + (x.w ? '<span class="evrw">' + esc(x.w) + '</span>' : '') + '</span></div>').join('') + '</div>' : '') +
     (hero ? '<div class="evd">' + day + '</div>' : '') + '<button type="button">Got it</button>';
   ov.querySelector('button').onclick = () => { try { localStorage.setItem('day_seen_' + evIstToday(), ['1'].concat(evIdeas()).join('~')); } catch (x) {} ov.remove(); };
   document.body.appendChild(ov);
@@ -3906,7 +3907,8 @@ function alertsPanel(){
     '<span><b>' + label + '</b> <span class="muted" style="font-size:12.5px">' + note + '</span></span></div>';
   return head + row('digest', g.digest, 'Daily digest', 'each morning: Shortlist changes, filings, big moves, coming ex-dates') +
     row('moves', g.moves, 'Watchlist moves', 'a starred company moves 4% or more in market hours (again at 8%)') +
-    row('ideas', g.ideas, 'Option ideas', 'each new NIFTY 50 stock option idea, when it is found') + '</div></div>';
+    row('ideas', g.ideas, 'Option ideas', 'each new NIFTY 50 stock option idea, when it is found') +
+    row('news', g.news, 'Market news', 'big unexpected news, such as a trade deal or new tariffs') + '</div></div>';
 }
 function alertToggle(k){ call('adminAlertToggle', token, k).then(d => { S.alerts = d; rerender(); }).catch(e => { S.alerts = { error: e.message }; rerender(); }); }
 

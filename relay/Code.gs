@@ -37,6 +37,7 @@ function doGet(e) {
   if (p.mode === 'strategies') return json_(strategiesForBatch_(p));
   if (p.mode === 'kick') return json_(kick_(p));
   if (p.mode === 'kick_seen') return json_(kickSeen_(p));
+  if (p.mode === 'news_now') return json_(newsNow_(p));   // News.gs: run the news check now (RELAY_KEY)
   if (p.request_token) return handleLogin_(p.request_token);
   return html_('Kite relay is running. Log in with your Kite link to start today\'s run.');
 }
