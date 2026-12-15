@@ -2,6 +2,12 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Tue 15 Dec 2026, ~07:50 IST: an option idea no longer shows a false win from out-of-step prices
+- The 14 Dec evening run showed INFY's new idea costing -1.87 to close and "at profit target": after the close the two
+  legs were priced from last trades made at different times. Closing a credit spread costs 0 to its width, so a cost
+  below zero now shows "no price" until the next check (`rg/mtm.py`). First day of the new runs: 9 ideas found and
+  emailed on Mon 14 Dec.
+
 ## Thu 10 Dec 2026, ~16:00 IST: stock option ideas stay on screen, are emailed, and are looked for in market hours
 - Owner: "no F&O opportunities from last 1 month. what is going on???" The screen had found 11 ideas between 12 and 25 Nov;
   each was on screen only until the next run, which dropped it as "already open" and showed "No trade passes". Nothing was

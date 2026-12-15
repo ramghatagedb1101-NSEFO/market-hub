@@ -318,6 +318,16 @@ def mark_position(pos, snap, today=None) -> dict:
 
     credit = float(pos["net_credit"])
     max_loss = float(pos["max_loss"])
+    # Closing a credit spread costs between 0 and its width. After the close, legs priced from last trades made
+    # at different times can give a negative cost (INFY, Mon 14 Dec 2026: -1.87, shown "at profit target").
+    # Such prices contradict each other: no mark rather than a made-up full win.
+    if debit < -0.05:
+        out["legs"] = []
+        out["note"] = "leg prices out of step (cost to close below zero): no mark"
+        return out
+    debit_raw = debit
+    if config.MARK_CLAMP_TO_STRUCTURE:
+        debit = min(max(debit, 0.0), credit + max_loss)
     unreal = credit - debit
 
     # A defined-risk vertical is worth [0, width] at ANY time, so P&L is bounded
@@ -327,7 +337,7 @@ def mark_position(pos, snap, today=None) -> dict:
     # comfortable.
     if config.MARK_CLAMP_TO_STRUCTURE:
         clamped = min(max(unreal, -max_loss), credit)
-        out["clamped"] = abs(clamped - unreal) > 0.005
+        out["clamped"] = abs(clamped - unreal) > 0.005 or abs(debit - debit_raw) > 0.005
         unreal = clamped
 
     size = pos["lot_size"] * pos["lots"]
