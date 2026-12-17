@@ -2,6 +2,15 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 17 Dec 2026, ~07:00 IST: weekly check-up email, Saturdays 09:00 IST
+- Owner: "build the weekly check-up email" (asked how the app rates; the honest gap was that nobody can see at a
+  glance what is working). One short email a week: NIFTY's week, then one line per part, then the detail:
+  paper trading (week and total), F&O ideas as if taken (new / finished this week, won-lost, booked and open P&L),
+  Shortlist against NIFTY (picks that left the list, how many beat NIFTY, average gap), the daily NIFTY call (how
+  often right when it leaned). "Too early" until 10 ideas / 20 paper trades / 40 called days have finished.
+- `hub/checkup.py` builds it from files the jobs already publish (no new data, no paid calls); `checkup.yml` runs it
+  (started on time by `trader/kicker.py`); the relay sends it once a week (`doPost mode=checkup`, `relay/Alerts.gs`).
+
 ## Thu 17 Dec 2026, ~06:45 IST: Kite login reminder five times a day on the phone (was two)
 - Owner: "reminder email is not effective. a reminder notification on the app for couple more times may be helpful."
   The phone notification already went out at 07:36 and 08:33 (Fri 11 Dec: both delivered, the login still missed).

@@ -6,6 +6,7 @@
  *                        a move of 4% or more since yesterday's close, once per company per day, and
  *                        again at 8%; several companies in one check share one email
  *   option ideas         doPost mode=ideas from the stock option screen (hub/option_ideas.py), as each new one is found
+ *   weekly check-up      doPost mode=checkup, Saturday 09:00 IST (hub/checkup.py, 17 Dec 2026); always on
  *   market news          big unexpected news, from the machine's 10-minute call (News.gs, 15 Dec 2026)
  *   price alerts         the owner's own levels (PriceAlerts.gs), in the same check (3 Dec 2026)
  * Each can be switched off on the dashboard (Overview, "Email alerts"); the switches are the script
@@ -17,6 +18,20 @@ function alertOn_(name) { return PropertiesService.getScriptProperties().getProp
 
 function alertMail_(subject, body) {
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, body);
+}
+
+/** Weekly check-up (hub/checkup.py, Saturday 09:00 IST, 17 Dec 2026): the text comes built; sent once a week. */
+function sendCheckup_(key, body) {
+  const props = PropertiesService.getScriptProperties();
+  const relayKey = props.getProperty('RELAY_KEY') || '';
+  if (!relayKey || key !== relayKey) return { error: 'forbidden' };
+  let d;
+  try { d = JSON.parse(body); } catch (e) { return { error: 'bad JSON body' }; }
+  if (!d.week || !d.subject || !d.text) return { error: 'week, subject and text needed' };
+  if (props.getProperty('CHECKUP_WEEK') === d.week) return { ok: true, sent: false, reason: 'already sent this week' };
+  alertMail_(String(d.subject).slice(0, 200), String(d.text));
+  props.setProperty('CHECKUP_WEEK', d.week);
+  return { ok: true, sent: true };
 }
 
 function adminAlertSettings(token) {

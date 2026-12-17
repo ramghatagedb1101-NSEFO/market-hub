@@ -3,6 +3,9 @@
 As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, then the dated notes (newest first),
 `CHANGELOG.md` (newest first) and `CLAUDE.md`.
 
+## Thu 17 Dec 2026: weekly check-up email (`hub/checkup.py`, `checkup.yml`, Saturday 09:00 IST)
+- First real one: Sat 19 Dec 2026. Check it arrived and reads right; `python -m hub.checkup --print` previews.
+
 ## Tue 15 Dec 2026: big market news on the card and by email (`relay/News.gs`, phone v100)
 - Check over the next week: false alarms or missed big news; tune `NEWS_TOPICS_` / `NEWS_MIN_SOURCES_`.
   17 Dec 2026: tightened after a false alarm (1971-war anniversary pieces): exact outlet names, one business paper or

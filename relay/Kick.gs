@@ -11,7 +11,7 @@
  * machine's clock is alive and started that job without error. If the machine stops, the schedules run as before.
  */
 
-const KICK_WORKFLOWS_ = ['library.yml', 'expiry-history.yml', 'kite-reminder.yml', 'insights.yml', 'summaries.yml',
+const KICK_WORKFLOWS_ = ['library.yml', 'checkup.yml', 'expiry-history.yml', 'kite-reminder.yml', 'insights.yml', 'summaries.yml',
   'source-health.yml', 'live.yml', 'market-loop.yml', 'expiry-tape.yml', 'close-estimate.yml', 'expiry-theta.yml',
   'algo-sync.yml', 'breeze.yml', 'daily.yml', 'option-ideas.yml',
   'oci-research-delete.yml'];   // 15 Nov 2026: one-off, Wed 9 Dec 2026 (the temporary research machine)

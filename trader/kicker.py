@@ -64,6 +64,7 @@ SCHEDULE: dict[str, list[tuple[tuple[int, ...], list[str]]]] = {
     "algo-sync.yml": [(WEEKDAYS, _every(10, "08:30", "15:20") + ["15:35", "16:10"])],
     # breeze.yml: no longer started (27 Nov 2026): the ICICI history download finished; manual runs only.
     "daily.yml": [(WEEKDAYS, ["18:05", "20:30"])],
+    "checkup.yml": [((5,), ["09:00"])],
 }
 
 HEARTBEAT_EVERY_MIN = 10

@@ -31,7 +31,7 @@ dashboard), `strategy-backtest.yml` (a builder strategy's back-test, started fro
 `live.yml` (live quotes every 5 min in market hours),
 (GitHub has started schedules 6-9 hours late since 6 Nov 2026: `trader/kicker.py` on `market-hub-trader` starts all of these
 on time through the relay's `?mode=kick`; keep its table in step with any cron change, `trader.selftest` checks it), `expiry-tape.yml` (expiry days: relay called every minute,
-the day's option-sellers record saved to the private repo's `state/expiry/`), `summaries.yml` (AI summaries), `diag.yml`
+the day's option-sellers record saved to the private repo's `state/expiry/`), `summaries.yml` (AI summaries), `checkup.yml` (weekly check-up email, Sat 09:00 IST; `hub/checkup.py`), `diag.yml`
 (run a `hub/diag_*` module on GitHub's servers).
 
 Secret names (values are the owner's): BHARATSTOCK_API_KEY, KITE_API_KEY, GEMINI_API_KEY,
