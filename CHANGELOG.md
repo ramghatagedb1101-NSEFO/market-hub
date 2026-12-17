@@ -10,6 +10,10 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
   often right when it leaned). "Too early" until 10 ideas / 20 paper trades / 40 called days have finished.
 - `hub/checkup.py` builds it from files the jobs already publish (no new data, no paid calls); `checkup.yml` runs it
   (started on time by `trader/kicker.py`); the relay sends it once a week (`doPost mode=checkup`, `relay/Alerts.gs`).
+- The relay had reached Google's limit of 200 saved versions, so the first deploy stopped before making a version
+  (the code was already uploaded). Owner said yes: versions 1-100 deleted on Apps Script's Project history page
+  (bulk delete; versions in use by deployments are not offered). Deployed as Version 201 at ~20:00 IST. A first
+  check-up (week to Fri 11 Dec 2026) was sent by hand: relay answered sent.
 
 ## Thu 17 Dec 2026, ~06:45 IST: Kite login reminder five times a day on the phone (was two)
 - Owner: "reminder email is not effective. a reminder notification on the app for couple more times may be helpful."
