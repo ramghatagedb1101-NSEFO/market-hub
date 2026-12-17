@@ -2,6 +2,13 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 17 Dec 2026, ~06:45 IST: Kite login reminder five times a day on the phone (was two)
+- Owner: "reminder email is not effective. a reminder notification on the app for couple more times may be helpful."
+  The phone notification already went out at 07:36 and 08:33 (Fri 11 Dec: both delivered, the login still missed).
+- Now three more: 09:05 (before the open), 09:50 (before the 10:07 F&O ideas screen) and 13:50 (before the 14:07
+  screen). The text says what is missed next. Every reminder still skips once Kite is logged in, and on NSE holidays.
+  `kite-reminder.yml` cron, `trader/kicker.py` table (the machine starts them on time), `hub/push.py` wording.
+
 ## Thu 17 Dec 2026, ~06:40 IST: news alerts only for market news (relay)
 - Owner: "even irrelevant news are being shown." Cause: on Wed 16 Dec (Vijay Diwas) four history pieces about the 1971
   war ("Vijay Diwas: How India's 1971 War With Pakistan...") passed as India-Pakistan conflict. The word "war" matched,

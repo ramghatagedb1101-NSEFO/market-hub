@@ -51,7 +51,7 @@ def _every(step: int, start: str, end: str) -> list[str]:
 SCHEDULE: dict[str, list[tuple[tuple[int, ...], list[str]]]] = {
     "library.yml": [(EVERY_DAY, ["06:15"])],
     "expiry-history.yml": [((5,), ["07:30"])],
-    "kite-reminder.yml": [(WEEKDAYS, ["07:36", "08:33"])],
+    "kite-reminder.yml": [(WEEKDAYS, ["07:36", "08:33", "09:05", "09:50", "13:50"])],
     "insights.yml": [(MON_SAT, ["08:05"])],
     "summaries.yml": [(EVERY_DAY, ["09:00"])],
     "source-health.yml": [(MON_SAT, ["09:10"])],

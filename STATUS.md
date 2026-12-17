@@ -423,7 +423,7 @@ to `main` (CI) or the owner running `--pull`/`--push` locally with their own tok
   `[method: no change]` in the commit message when the method does not change). CHANGELOG 15 Oct.
 - **One working folder**: `C:\nse_fo_analyser\forecast_hub`. Extras outside the repo: `C:\nse_fo_analyser\extras\`.
   One session at a time; pull before starting, push before stopping.
-- **Old Claude "Kite login reminder" routine is off**; Market Hub's own push (`kite-reminder.yml`, 07:36 / 08:33 IST)
+- **Old Claude "Kite login reminder" routine is off**; Market Hub's own push (`kite-reminder.yml`, 07:36 / 08:33 / 09:05 / 09:50 / 13:50 IST since 17 Dec 2026)
   replaces it. First real run: today.
 - **Today: first live SENSEX expiry** with the walls record. Owner logs in to Kite 07:35-09:05; after 15:46 check
   `state/expiry/2026-10-15_SENSEX.json` exists (re-run `expiry-tape.yml` before ~21:30 IST if not).

@@ -1,7 +1,7 @@
 name: kite-reminder
 
 # Kite login reminder, pushed to the owner's iPhone through the Market Hub PWA (hub/push.py, 14 Oct
-# 2026). Runs twice on weekday mornings: after Kite's own ~07:30 IST morning token clear-out, before
+# 2026). Runs five times on weekdays (07:36, 08:33, 09:05, 09:50, 13:50 IST; was two until 17 Dec 2026): after Kite's own ~07:30 IST morning token clear-out, before
 # the 09:05 IST close of the window the owner is asked to log in by. hub.push itself skips NSE
 # holidays and skips if Kite is already logged in today (both checked live, not by this schedule).
 # workflow_dispatch with mode=test ignores both checks and sends a "push notifications are working"
@@ -13,6 +13,11 @@ on:
   schedule:
     - cron: "6 2 * * 1-5"    # 02:06 UTC = 07:36 IST, Mon-Fri
     - cron: "3 3 * * 1-5"    # 03:03 UTC = 08:33 IST, Mon-Fri
+    # 17 Dec 2026 (owner: "a reminder notification on the app for couple more times"): three more, each before
+    # something a missing login stops. Each skips once Kite is logged in.
+    - cron: "35 3 * * 1-5"   # 09:05 IST, before the open
+    - cron: "20 4 * * 1-5"   # 09:50 IST, before the 10:07 F&O ideas screen
+    - cron: "20 8 * * 1-5"   # 13:50 IST, before the 14:07 screen
   workflow_dispatch:
     inputs:
       mode:

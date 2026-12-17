@@ -172,6 +172,18 @@ def resolve_keys(relay_url: str, relay_key: str, st: dict) -> tuple[str, str, di
     return ("" if "error" in st else st.get("vapid_private_key") or ""), how, st
 
 
+def _reminder_body(now: datetime | None = None) -> str:
+    """What a missing login stops next, by the time of day (five reminders a weekday since 17 Dec 2026)."""
+    t = (now or datetime.now(config.IST)).strftime("%H:%M")
+    if t < "09:15":
+        return "Tap to log in. Needed for live prices and today's F&O ideas."
+    if t < "10:07":
+        return "Still not logged in. The 10:07 F&O ideas screen will be skipped without it."
+    if t < "14:07":
+        return "Last reminder today. The 14:07 F&O ideas screen and live prices need it."
+    return "Tap to log in to Kite."
+
+
 def main(mode: str = "send") -> dict:
     relay_url, relay_key = os.getenv("RELAY_URL", ""), os.getenv("RELAY_KEY", "")
     if not relay_url or not relay_key:
@@ -197,7 +209,7 @@ def main(mode: str = "send") -> dict:
 
     login_link = st.get("login_link") or ""
     title = "Log in to Kite" if mode != "test" else "Market Hub: test notification"
-    body = "Tap, then \"Log in to Kite\" -- needed for today's live quotes and the daily run." if mode != "test" \
+    body = _reminder_body() if mode != "test" \
         else "If you see this, push notifications are working. Tap: Market Hub opens on \"Log in to Kite\"."
     payload = {"title": title, "body": body, "url": login_link}
 
