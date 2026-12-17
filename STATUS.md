@@ -5,6 +5,8 @@ As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, th
 
 ## Tue 15 Dec 2026: big market news on the card and by email (`relay/News.gs`, phone v100)
 - Check over the next week: false alarms or missed big news; tune `NEWS_TOPICS_` / `NEWS_MIN_SOURCES_`.
+  17 Dec 2026: tightened after a false alarm (1971-war anniversary pieces): exact outlet names, one business paper or
+  wire required, history / opinion headlines skipped, conflict needs an act happening now.
   `?mode=news_now&key=RELAY_KEY` runs the check at once and lists what is kept.
 
 ## Thu 10 Dec 2026: stock option ideas kept, emailed, checked in market hours (phone v99, `option-ideas.yml`)

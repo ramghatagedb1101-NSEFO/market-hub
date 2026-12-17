@@ -2,6 +2,19 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Thu 17 Dec 2026, ~06:40 IST: news alerts only for market news (relay)
+- Owner: "even irrelevant news are being shown." Cause: on Wed 16 Dec (Vijay Diwas) four history pieces about the 1971
+  war ("Vijay Diwas: How India's 1971 War With Pakistan...") passed as India-Pakistan conflict. The word "war" matched,
+  and two of the four outlets were Bangladeshi papers that counted as Indian ones ("Dhaka Tribune" matched "tribune";
+  Bangladesh's "The Business Standard" matched "business standard").
+- Now (`relay/News.gs`): outlets are matched by their exact name. Each alert needs at least one business paper or news
+  wire (Reuters, Bloomberg, PTI, ANI, ET, Mint, Business Standard, Moneycontrol, BusinessLine, CNBC-TV18, NDTV Profit,
+  and similar). Headlines about anniversaries, history, opinion or explainers, or naming a year before last year, are
+  skipped. Conflict now needs an act happening now (strikes on, shelling, missiles fired, border clash, ceasefire
+  breach), not the word "war". Stored alerts are re-checked against these rules, so the 16 Dec item is dropped.
+- Tested on the day's real feeds: only the India-EU trade deal fires. Made-up strike headlines from Reuters,
+  Moneycontrol and NDTV still fire. A trade story carried only by general papers does not.
+
 ## Tue 15 Dec 2026, ~08:00 IST: big market news on the day's card and by email (phone v100, relay)
 - Owner: "US trade deal is signed but the news alert shows nothing about it when i open the app!!!" The card lists only
   events known in advance (hub/market_events.py); no news reached it. The India-US deal was signed overnight (first
