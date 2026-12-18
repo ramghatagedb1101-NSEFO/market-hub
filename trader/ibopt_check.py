@@ -19,6 +19,7 @@ from ib_async import IB, Option, Stock
 SAMPLE = ["RELIANCE", "HDFCBANK", "INFY", "TCS", "SBIN", "M&M", "BAJFINANCE", "SHRIRAMFIN", "TRENT", "JIOFIN",
           "HINDALCO", "BEL"]
 STRIKES_EACH_SIDE = 3
+SEARCH = {"M&M": "MAHINDRA", "BAJFINANCE": "BAJAJ FINANCE", "SHRIRAMFIN": "SHRIRAM FINANCE"}
 
 
 def _ok(x) -> bool:
@@ -27,16 +28,24 @@ def _ok(x) -> bool:
 
 def one(ib: IB, sym: str) -> str:
     t0 = time.time()
-    stk = Stock(sym, "NSE", "INR")
-    q = ib.qualifyContracts(stk)
-    if not q:
-        # IBKR shortens some NSE symbols; look the company up instead
-        found = [d.contract for d in ib.reqMatchingSymbols(sym) or []
-                 if d.contract.secType == "STK" and d.contract.primaryExchange == "NSE"]
-        if not found:
-            return f"{sym:11s} IBKR does not know this stock on NSE"
-        stk = found[0]
-        ib.qualifyContracts(stk)
+    # IBKR spells some NSE symbols differently (18 Dec 2026: M&M, BAJFINANCE, SHRIRAMFIN unknown as typed): try the
+    # usual variants, then IBKR's own search, and report which spelling worked
+    stk = None
+    for cand in dict.fromkeys([sym, sym[:9], sym.replace("&", "_"), sym.replace("&", "")]):
+        q = [c for c in ib.qualifyContracts(Stock(cand, "NSE", "INR")) if c and c.conId]
+        if q:
+            stk = q[0]
+            break
+    if stk is None:
+        for term in (sym, SEARCH.get(sym, "")):
+            found = [d.contract for d in (ib.reqMatchingSymbols(term) or []) if term
+                     and d.contract.secType == "STK" and d.contract.primaryExchange == "NSE"]
+            if found:
+                stk = found[0]
+                ib.qualifyContracts(stk)
+                break
+    if stk is None or not stk.conId:
+        return f"{sym:11s} IBKR does not know this stock on NSE (tried {sym}, {sym[:9]}, search)"
     tk = ib.reqMktData(stk, "", False, False)
     ib.sleep(2)
     spot = tk.last if _ok(tk.last) else tk.close
