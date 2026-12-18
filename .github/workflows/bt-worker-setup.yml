@@ -36,6 +36,10 @@ on:
         description: "start a job once at an IST time via the machine's clock, e.g. 2026-11-15 00:10 breeze.yml"
         required: false
         default: ""
+      opt_check:
+        description: "read-only: can IBKR give live stock option prices for the F&O ideas screen? (trader/ibopt_check.py)"
+        type: boolean
+        default: false
       order_test:
         description: "send two PAPER test orders that cannot fill (NIFTY option at 0.05, RELIANCE at 1), show IBKR's answer, cancel them"
         type: boolean
@@ -86,6 +90,11 @@ jobs:
             else
               $SSH 'cd /opt/trader && sudo docker compose restart ib-gateway && sleep 120 && sudo docker logs --since 3m market-hub-trader-ib-gateway-1 2>&1 | grep -iE "login|logged|disclaimer|warning|error" | tail -10 | sed -E "s/DU[0-9]+/DU****/g"; cd /opt/trader/app && git pull -q --ff-only; TZ=Asia/Kolkata timeout 90 /opt/trader/venv/bin/python -m trader.ibcheck' || true
             fi
+            rm -f "$RUNNER_TEMP/k"; exit 0
+          fi
+          if [ "${{ inputs.opt_check }}" = "true" ]; then
+            # 18 Dec 2026: read-only option-price test (own client id; the trading program is not touched)
+            $SSH 'cd /opt/trader/app && git pull -q --ff-only && TZ=Asia/Kolkata timeout 300 /opt/trader/venv/bin/python -u -m trader.ibopt_check 2>&1 | sed -E "s/DU[0-9]+/DU****/g"' || true
             rm -f "$RUNNER_TEMP/k"; exit 0
           fi
           if [ "${{ inputs.order_test }}" = "true" ]; then
