@@ -40,6 +40,10 @@ on:
         description: "read-only: can IBKR give live stock option prices for the F&O ideas screen? (trader/ibopt_check.py)"
         type: boolean
         default: false
+      opt_check_at:
+        description: "with opt_check: run it later on the machine's clock instead (IST, e.g. 2026-12-21 10:35); then opt_check with this empty shows the saved result"
+        required: false
+        default: ""
       order_test:
         description: "send two PAPER test orders that cannot fill (NIFTY option at 0.05, RELIANCE at 1), show IBKR's answer, cancel them"
         type: boolean
@@ -94,7 +98,12 @@ jobs:
           fi
           if [ "${{ inputs.opt_check }}" = "true" ]; then
             # 18 Dec 2026: read-only option-price test (own client id; the trading program is not touched)
-            $SSH 'cd /opt/trader/app && git pull -q --ff-only && TZ=Asia/Kolkata timeout 300 /opt/trader/venv/bin/python -u -m trader.ibopt_check 2>&1 | sed -E "s/DU[0-9]+/DU****/g"' || true
+            AT="$(echo "${{ inputs.opt_check_at }}" | tr -cd '0-9: -')"
+            if [ -n "$AT" ]; then   # the laptop's timer died with the laptop on 18 Dec 2026: the machine's clock runs it
+              $SSH "cd /opt/trader/app && git pull -q --ff-only && sudo systemd-run --unit=optcheck-\$(date +%s) --on-calendar='$AT:00 Asia/Kolkata' --timer-property=AccuracySec=1s -p User=ubuntu -p WorkingDirectory=/opt/trader/app /bin/sh -c 'TZ=Asia/Kolkata timeout 300 /opt/trader/venv/bin/python -u -m trader.ibopt_check > /opt/trader/journal/optcheck.log 2>&1' && echo scheduled for $AT IST" || true
+            else
+              $SSH 'cd /opt/trader/app && git pull -q --ff-only && echo "-- saved result:"; sed -E "s/DU[0-9]+/DU****/g" /opt/trader/journal/optcheck.log 2>/dev/null; echo "-- now:"; TZ=Asia/Kolkata timeout 300 /opt/trader/venv/bin/python -u -m trader.ibopt_check 2>&1 | sed -E "s/DU[0-9]+/DU****/g"' || true
+            fi
             rm -f "$RUNNER_TEMP/k"; exit 0
           fi
           if [ "${{ inputs.order_test }}" = "true" ]; then

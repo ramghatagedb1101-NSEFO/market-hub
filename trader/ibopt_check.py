@@ -1,7 +1,7 @@
 """
 Can IBKR replace Kite for the stock option screen? (18 Dec 2026; owner: "What is needed to remove the dependency for me
-to login everyday" -- then "yes" to this test). Read-only, places nothing, prints no account number, own client id (11),
-so the trading program (client id 1) is not touched.
+to login everyday" -- then "yes" to this test). Read-only, places nothing, prints no account number, own client id (31),
+so the trading program (client id 11) is not touched.
 
 For a sample of NIFTY 50 stocks (busy and thin ones): finds the stock on NSE, its option expiries and strikes, then
 reads live prices for a few calls and puts near the current price on the nearest monthly expiry and reports, per stock:
@@ -76,7 +76,7 @@ def one(ib: IB, sym: str) -> str:
 def main() -> int:
     ib = IB()
     try:
-        ib.connect("127.0.0.1", 4002, clientId=11, timeout=20, readonly=True)
+        ib.connect("127.0.0.1", 4002, clientId=31, timeout=20, readonly=True)   # 9 ibcheck, 11 trading program, 19 ordertest, 23 recorder
     except Exception as e:                                       # noqa: BLE001
         print(f"IBKR: gateway not reachable ({type(e).__name__})")
         return 1
