@@ -6,6 +6,7 @@
  *                   BANK NIFTY options near the price (today's and the next expiry's). The answer tells the machine what
  *                   to read next (ibWant_) and how often.
  *   ?mode=ibprices  every NSE company in the stock library, last price and previous close, about every 5 minutes.
+ *   ?mode=ibchart   a company's intraday candles (1D / 5D / 1M) when a chart has asked for them without a Kite login.
  * marketSnapshot_ (Market.gs) serves the strip whenever Kite has no login (or Kite fails), in Kite's own shape, so every
  * page and job reads it unchanged; kiteLtp_, paperLtp_ and the company chart use the company table the same way.
  * IBKR has no BSE, MCX or currency prices here: SENSEX, gold, crude, the dollar rate and GIFT Nifty still need Kite.
@@ -29,7 +30,40 @@ function ibSnapPut_(key, body) {
   cache.put('ibsnap', body, IB_SNAP_TTL);
   let want = [];
   try { want = ibWant_(d); } catch (e) { /* the base set still comes */ }
-  return { ok: true, want: want, every: cache.get('snap_look') ? 10 : 30 };
+  return { ok: true, want: want, every: cache.get('snap_look') ? 10 : 30, charts: ibChartAsks_().slice(0, 3).map(a => [a[0], a[1]]) };
+}
+
+// Intraday charts without a Kite login (1D / 5D / 1M): the chart asks (ibChartAsk_), the machine reads IBKR's candles on
+// its next cycle and posts them (?mode=ibchart), the page's next refresh shows them. Asks are kept 5 minutes.
+function ibChartAsks_() {
+  try { return JSON.parse(CacheService.getScriptCache().get('ib_chart_asks') || '[]').filter(a => Date.now() - a[2] < 300000); }
+  catch (e) { return []; }
+}
+function ibChart_(sym, range) {
+  const t = CacheService.getScriptCache().get('ibch_' + sym + '_' + range);
+  try { return t ? JSON.parse(t) : null; } catch (e) { return null; }
+}
+function ibChartAsk_(sym, range) {
+  if (!ibSnap_()) return false;                       // the machine is not posting: nobody would answer
+  const asks = ibChartAsks_();
+  if (!asks.some(a => a[0] === sym && a[1] === range)) asks.push([sym, range, Date.now()]);
+  try { CacheService.getScriptCache().put('ib_chart_asks', JSON.stringify(asks.slice(-20)), 600); } catch (e) {}
+  return true;
+}
+function ibChartPut_(key, body) {
+  if (!ibKeyOk_(key)) return { error: 'key does not match RELAY_KEY' };
+  if (!body || body.length > 99000) return { error: 'empty or too large' };
+  let d;
+  try { d = JSON.parse(body); } catch (e) { return { error: 'not valid JSON' }; }
+  const spec = d && CHART_RANGES[d.range];
+  if (!spec || !/^[A-Z0-9&_-]{1,20}$/.test(String(d.sym || '')) || !Array.isArray(d.candles)) return { error: 'bad chart' };
+  const cache = CacheService.getScriptCache();
+  const asks = ibChartAsks_().filter(a => !(a[0] === d.sym && a[1] === d.range));
+  try { cache.put('ib_chart_asks', JSON.stringify(asks), 600); } catch (e) {}
+  if (!d.candles.length) return { ok: true, empty: true };
+  const out = { symbol: d.sym, source: 'ibkr', interval: spec.interval, candles: d.candles, nifty: d.nifty || [], px_at: d.at || null };
+  try { cache.put('ibch_' + d.sym + '_' + d.range, JSON.stringify(out), marketHoursIst_() ? 90 : 1800); } catch (e) { return { error: 'too large' }; }
+  return { ok: true };
 }
 
 function ibPricesPut_(key, body) {

@@ -6,7 +6,7 @@ As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, th
 ## Wed 23 Dec 2026: NSE prices from IBKR, Kite login optional (`hub/sources/ibkite.py`, `trader/pricefeed.py`, `relay/Prices.gs`)
 - Stock option screen reads IBKR in market hours (SSH tunnel to the trading machine), Kite as fallback; the relay's
   live strip and a company price table come from the machine's feed when Kite has no login. Kite still needed for
-  SENSEX, gold, crude, dollar, GIFT Nifty, SPAN margins and intraday chart candles. The evening job no longer stops
+  SENSEX, gold, crude, dollar, GIFT Nifty and SPAN margins (intraday charts come from IBKR on request). The evening job no longer stops
   without a login. Check: `?mode=ibcheck&key=...` on the relay; `bt-worker-setup.yml -f log_only=true` shows the feed.
 
 ## Thu 17 Dec 2026: weekly check-up email (`hub/checkup.py`, `checkup.yml`, Saturday 09:00 IST)

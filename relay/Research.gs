@@ -35,13 +35,20 @@ function chartData_(symbol, range) {
   if (hit) return JSON.parse(hit);
 
   let out = kiteChart_(sym, spec);
+  let ibPending = false;
+  if (out.error && spec.interval !== 'day') {      // 23 Dec 2026: intraday candles from IBKR (Prices.gs) without Kite
+    const ib = ibChart_(sym, range);
+    if (ib) out = ib; else ibPending = ibChartAsk_(sym, range);
+  }
   if (out.error) {
     // No Kite login yet today (or Kite refused): NSE's daily closes, free; BharatStock as a last resort.
     const nse = nseChart_(sym);
     if (!nse.error) {
       ibToday_(nse, sym);                         // 23 Dec 2026: today's IBKR price as the last bar (Prices.gs)
-      const why = out.reason === 'no_login' ? 'candles and intraday appear after the morning Kite login' : out.reason;
+      const why = ibPending ? 'the intraday chart follows within a minute'
+        : out.reason === 'no_login' ? 'candles and intraday appear after the morning Kite login' : out.reason;
       nse.note = (spec.interval !== 'day' ? 'showing daily closes; ' : '') + why;
+      if (ibPending) nse.ib_pending = true;
       out = nse;
     } else {
       const fb = bsChart_(sym, spec.days);
@@ -59,7 +66,8 @@ function chartData_(symbol, range) {
   // price as "Live").
   if (!out.error) out.at = out.px_at || Utilities.formatDate(new Date(), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss");
   if (!out.error && out.source !== 'bharatstock') {
-    const ttl = out.source === 'kite' ? (marketHoursIst_() ? 55 : spec.interval === 'day' ? 1800 : 120) : 300;   // pages refresh each minute in market hours
+    const ttl = out.ib_pending ? 15 : out.source === 'ibkr' ? 60
+      : out.source === 'kite' ? (marketHoursIst_() ? 55 : spec.interval === 'day' ? 1800 : 120) : 300;   // pages refresh each minute in market hours
     try { cache.put(key, JSON.stringify(out), ttl); } catch (e) { /* too large: fine */ }
   }
   return out;

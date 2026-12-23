@@ -20,8 +20,10 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
   read them unchanged (strip, expiry meter and tape, watchlist, price alerts, paper trading, company chart's last bar).
 - Found on the way: on Fri 11 Dec 2026 (no login) the whole evening job stopped at the token step, NIFTY forecasts
   included. It now carries on (SENSEX waits for a login day). Expiry dates no longer need the login either.
-- Still Kite-only: SENSEX and its options, gold, crude, the dollar rate, GIFT Nifty (the pre-open estimate), intraday
-  chart candles (charts show daily closes plus today's IBKR price without a login).
+- Company charts without a login: today's IBKR price as the last daily bar; 1D / 5D / 1M intraday candles are asked of
+  the machine (`?mode=ibchart`) and appear on the page's next one-minute refresh. The expiry-theta screen (Mon/Tue)
+  reads IBKR the same way (`ibkite.quote_client`).
+- Still Kite-only: SENSEX and its options, gold, crude, the dollar rate, GIFT Nifty (the pre-open estimate), SPAN margins.
 
 ## Thu 17 Dec 2026, ~07:00 IST: weekly check-up email, Saturdays 09:00 IST
 - Owner: "build the weekly check-up email" (asked how the app rates; the honest gap was that nobody can see at a

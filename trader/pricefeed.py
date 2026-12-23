@@ -8,6 +8,7 @@ Runs on the trading machine as pricefeed.service. On market days from 09:08 to 1
     relay serves them whenever Kite has no login (relay/Market.gs ibSnap_).
   - every NSE company in the stock library (about 2,600): last price and previous close, read a slice each cycle, the
     full table posted about every 5 minutes (?mode=ibprices) for company pages, the paper portfolio and new stars.
+  - a company's intraday chart (1D / 5D / 1M) when a page asked for it without a Kite login (?mode=ibchart).
 Read-only IBKR connection, own client id (43), paper accounts only (hub/sources/ibkite.py). IBKR streams at most about
 100 prices at a time for the account (the trading program uses a few), so prices are read in rounds of 40; every price is
 read, the limit only sets how many at once. Needs RELAY_URL, RELAY_KEY, PRIVATE_REPO_TOKEN (/opt/trader/secrets/bt.env).
@@ -27,6 +28,7 @@ BASE = ["NSE:NIFTY 50", "NSE:NIFTY BANK", "NSE:INDIA VIX"]
 SLICE = 80                    # companies read per cycle for the full table
 TABLE_EVERY = 300             # seconds between full-table posts
 START, STOP = "09:08", "15:40"
+CHART = {"1D": ("2 D", "5 mins", 1), "5D": ("7 D", "15 mins", 5), "1M": ("1 M", "1 hour", 0)}   # as relay/Research.gs
 LIB_URL = "https://api.github.com/repos/ramghatagedb1101-NSEFO/market-hub-private/contents/library_compact.json"
 
 
@@ -84,6 +86,7 @@ class Feed:
         self.table: dict = {}
         self.table_due = 0.0
         self.fails = 0
+        self.nifty: dict = {}
 
     def connect(self) -> bool:
         if self.k is not None:
@@ -106,6 +109,35 @@ class Feed:
             self.k.close()
             self.k = None
 
+    def bars(self, contract, rng: str) -> list:
+        """IBKR candles for a chart range, as the relay's Kite charts give them: [IST seconds, o, h, l, c, volume]."""
+        dur, size, keep = CHART[rng]
+        bs = self.k.ib.reqHistoricalData(contract, endDateTime="", durationStr=dur, barSizeSetting=size,
+                                         whatToShow="TRADES", useRTH=True, formatDate=2, timeout=20) or []
+        rows = [[int(b.date.timestamp()) + 19800, b.open, b.high, b.low, b.close, int(b.volume or 0)]
+                for b in bs if hasattr(b.date, "timestamp")]
+        if keep:
+            days = sorted({datetime.fromtimestamp(r[0] - 19800, IST).date() for r in rows})[-keep:]
+            rows = [r for r in rows if datetime.fromtimestamp(r[0] - 19800, IST).date() in days]
+        return rows
+
+    def chart(self, sym: str, rng: str, now: datetime) -> None:
+        """A company's intraday chart the relay asked for (no Kite login), with NIFTY's line, posted to ?mode=ibchart."""
+        if rng not in CHART:
+            return
+        try:
+            c = self.k.stock(sym)
+            candles = self.bars(c, rng) if c is not None else []
+            nkey = ("nifty", rng)
+            if self.nifty.get(nkey, (0, None))[0] < time.time() - 60:
+                n = self.k.contract("NSE:NIFTY 50")
+                self.nifty[nkey] = (time.time(), [[r[0], r[4]] for r in self.bars(n, rng)] if n is not None else [])
+            r = post("ibchart", {"sym": sym, "range": rng, "at": now.strftime("%Y-%m-%dT%H:%M:%S"), "candles": candles,
+                                 "nifty": self.nifty[nkey][1]})
+            log(f"chart {sym} {rng}: {len(candles)} candles; {r.get('error') or 'ok'}")
+        except Exception as e:  # noqa: BLE001
+            log(f"chart {sym} {rng} not sent ({type(e).__name__}: {str(e)[:80]})")
+
     def cycle(self, now: datetime) -> None:
         t0 = time.time()
         q = slim(self.k.quote(self.want))
@@ -118,6 +150,8 @@ class Feed:
             self.every = max(5, min(int(r.get("every") or 15), 60))
             if r.get("error"):
                 log(f"relay: {r['error']}")
+            for sym, rng in (r.get("charts") or [])[:3]:
+                self.chart(str(sym), str(rng), now)
         except Exception as e:  # noqa: BLE001
             self.fails += 1
             if self.fails in (1, 10) or self.fails % 60 == 0:

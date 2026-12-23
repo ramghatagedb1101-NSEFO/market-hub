@@ -60,6 +60,7 @@ function doPost(e) {
   if (p.mode === 'push_keys_init') return json_(pushKeysInit_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'bot_ask') return json_(botAsk_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'ibsnap') return json_(ibSnapPut_(p.key || '', (e.postData && e.postData.contents) || ''));
+  if (p.mode === 'ibchart') return json_(ibChartPut_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'ibprices') return json_(ibPricesPut_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'algo_live') return json_(algoLivePut_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'push_drop') return json_(pushDrop_(p.key || '', (e.postData && e.postData.contents) || ''));
