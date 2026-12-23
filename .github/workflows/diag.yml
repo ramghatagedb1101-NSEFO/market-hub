@@ -40,6 +40,11 @@ jobs:
             sleep $((attempt * 5))
           done
           if [ -n "$TOKEN" ]; then echo "::add-mask::$TOKEN"; echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"; else echo "No Kite token (fine unless the probe reads Kite)"; fi
+      # IBKR prices through the trading machine (23 Dec 2026, hub/sources/ibkite.py); harmless for other probes
+      - name: Tunnel to the IBKR gateway
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: bash infra/ib_tunnel.sh
       - run: python -m "hub.${{ inputs.module }}"
         env:
           RELAY_URL: ${{ secrets.RELAY_URL }}                         # diag_strategies
