@@ -1,0 +1,17 @@
+[Unit]
+Description=Market Hub price feed (trader/pricefeed.py): IBKR NSE prices to the relay in market hours
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/trader/app
+EnvironmentFile=/opt/trader/secrets/bt.env
+Environment=TZ=Asia/Kolkata
+Environment=IB_BATCH=30
+ExecStart=/opt/trader/venv/bin/python -u -m trader.pricefeed
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

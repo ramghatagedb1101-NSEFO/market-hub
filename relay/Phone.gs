@@ -36,13 +36,19 @@ function kiteLtp_(syms) {
   // From the platform's one Kite snapshot (Market.gs; it carries the watchlist and NIFTY). Only a company not yet in
   // it (being starred right now) costs one small Kite call.
   const snap = marketSnapshot_();
-  if (snap.error) return {};
-  const out = { __NIFTY: snap.q['NSE:NIFTY 50'] ? snap.q['NSE:NIFTY 50'][0] : null };
-  const missing = syms.filter(s => { const x = snap.q['NSE:' + s]; if (x) out[s] = x[0]; return !x; });
+  // 23 Dec 2026: without the strip (no login, no IBKR) or for a company not in it, IBKR's company table (Prices.gs)
+  const q = snap.error ? {} : snap.q;
+  const out = { __NIFTY: q['NSE:NIFTY 50'] ? q['NSE:NIFTY 50'][0] : null };
+  if (out.__NIFTY == null) { const n = ibLtp_(['NSE:NIFTY 50'])['NSE:NIFTY 50']; if (n) out.__NIFTY = n; }
+  const missing = syms.filter(s => { const x = q['NSE:' + s]; if (x) out[s] = x[0]; return !x; });
   if (!missing.length) return out;
-  syms = missing;
   const headers = kiteHeaders_();
-  if (!headers) return out;
+  if (!headers || snap.error) {
+    const ib = ibLtp_(missing.map(s => 'NSE:' + s));
+    missing.forEach(s => { if (ib['NSE:' + s]) out[s] = ib['NSE:' + s]; });
+    return out;
+  }
+  syms = missing;
   const qs = syms.map(s => 'i=' + encodeURIComponent('NSE:' + s)).concat(['i=' + encodeURIComponent('NSE:NIFTY 50')]).join('&');
   try {
     const body = JSON.parse(UrlFetchApp.fetch('https://api.kite.trade/quote/ltp?' + qs, { muteHttpExceptions: true, headers: headers }).getContentText());

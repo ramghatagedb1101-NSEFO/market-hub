@@ -25,6 +25,10 @@ const SNAP_TTL = 10;
 
 function marketSnapshot_() {
   const cache = CacheService.getScriptCache();
+  // 23 Dec 2026: IBKR's strip from the trading machine (Prices.gs) whenever Kite has no login or fails; the machine
+  // posts faster while someone is looking.
+  try { cache.put('snap_look', '1', 120); } catch (e) {}
+  if (SNAP_SRC_ === 'ibkr') return ibSnapAsSnap_() || { error: 'no IBKR prices from the trading machine in the last 90 seconds' };
   let hit = cache.get('snap');
   if (hit) return JSON.parse(hit);
   const lock = LockService.getScriptLock();
@@ -34,10 +38,10 @@ function marketSnapshot_() {
     if (hit) return JSON.parse(hit);           // another caller fetched it while this one waited
     if (!got) { const prev = cache.get('snap_prev'); if (prev) return JSON.parse(prev); }   // a slow build is running: no second fetch
     const err = cache.get('snap_err');
-    if (err) return JSON.parse(err);           // a failure is remembered 30 s (the public quote URL must not retry Kite per call)
+    if (err) return ibSnapAsSnap_() || JSON.parse(err);   // a failure is remembered 30 s (the public quote URL must not retry Kite per call)
     const headers = kiteHeaders_();
     const fail = e => { try { cache.put('snap_err', JSON.stringify(e), 30); } catch (x) {} return e; };
-    if (!headers) return fail({ error: 'no_login' });
+    if (!headers) { fail({ error: 'no_login' }); return ibSnapAsSnap_() || { error: 'no_login' }; }
     const now = istNow_();
     const front = frontMonths_();               // contract names only; cached 6 h, no Kite login used
     const lists = expiryLists_(now.date);       // today's contracts per index (Expiry.gs); cached for the day
@@ -48,7 +52,7 @@ function marketSnapshot_() {
     let q = {};
     if (expiring.some(ix => !spots[ix.id])) {   // first call of an expiry day: learn the spots to pick strikes
       const r = snapFetch_(base, headers);
-      if (r.error) return fail(r);
+      if (r.error) { fail(r); return ibSnapAsSnap_() || r; }
       q = r.data;
       EXP_IDX.forEach(ix => { if (q[ix.spot]) spots[ix.id] = q[ix.spot].last_price; });
       Utilities.sleep(1100);                    // Kite: 1 quote request a second
@@ -65,7 +69,7 @@ function marketSnapshot_() {
     const pk = snapOptions_(expiring, ix => lists[ix.id].today || expiryGuessSyms_(ix, now.date, spots[ix.id]), spots, used, ask);
     const opts = pk.opts, trimmed = pk.trimmed;
     const r = snapFetch_(ask.map(a => a[0]), headers);
-    if (r.error) return fail(r);
+    if (r.error) { fail(r); return ibSnapAsSnap_() || r; }
     q = r.data;
 
     // Keep only what the pages use, keyed by EXCHANGE:SYMBOL: last price, previous close, open interest.

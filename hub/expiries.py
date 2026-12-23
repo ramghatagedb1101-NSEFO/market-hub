@@ -7,7 +7,7 @@ forecasts at the wrong day.
 
 Now the dates come from Kite's own contract lists (NFO for NIFTY / BANK NIFTY, BFO for SENSEX; one download a day per
 list through hub/sources/kite.PacedKite), so rule changes and holiday moves are followed by themselves -- the same
-source the relay's expiry meter uses (relay/Expiry.gs). If the lists cannot be read (no Kite login, a back-test of
+source the relay's expiry meter uses (relay/Expiry.gs). If the lists cannot be read (file down, a back-test of
 past dates), config.EXPIRY_RULE gives the date by rule, moved back from a weekend.
 """
 import calendar
@@ -21,8 +21,13 @@ _listed = {}                      # index -> sorted option expiry dates (None = 
 
 
 def _client():
-    from .sources import kite
-    return kite.client()
+    # 23 Dec 2026: Kite's public contract file (hub/sources/ibkite.instruments), the same rows without a login -- before,
+    # a day without the Kite login fell back to the rule and missed holiday moves
+    from .sources import ibkite
+
+    class _Lists:
+        instruments = staticmethod(ibkite.instruments)
+    return _Lists()
 
 
 def listed(index: str) -> list | None:

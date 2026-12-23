@@ -77,6 +77,20 @@ def get_kite():
             "RG_CHAIN_CACHE=read (replay mode) — Kite is deliberately unreachable. "
             "Unset it for a live run, or use market_data.read_cached_chain().")
     import os
+    # 23 Dec 2026 (owner: no daily-login dependency): prices come from IBKR (hub/sources/ibkite.py, same Kite shapes)
+    # in market hours, and whenever there is no Kite login; Kite otherwise and as the fallback. SPAN margins still
+    # need Kite (_margin_kite): without a login the screen sizes on its own max-loss estimate, as it always has
+    # when Kite's margin call fails.
+    from hub.sources import ibkite
+    src = os.getenv("PRICE_SOURCE", "auto").lower()
+    has_kite = bool(os.getenv("KITE_ACCESS_TOKEN")) and src != "ibkr"
+    want_ib = src == "ibkr" or (src == "auto" and os.getenv("IB_PORT") and (ibkite.in_session() or not has_kite))
+    if want_ib:
+        ib = ibkite.connect()
+        if ib is not None:
+            print("  [PRICES] from IBKR")
+            _KITE = ib
+            return ib
     # Paced client shared with the hub (14 Oct 2026, Kite audit): quote calls >= 1.05 s apart across the job,
     # "Too many requests" retried, quotes over 500 instruments split, the NFO list downloaded once a day. This
     # module's ~100-150 quote calls a run used to go out back to back and Kite quietly refused some.
@@ -91,6 +105,28 @@ def get_kite():
     k.set_access_token(token)
     _KITE = k
     return k
+
+
+_MARGIN_KITE = None
+
+
+def _margin_kite():
+    """Kite for SPAN margins only (IBKR has no such call): the price client when that is Kite, else a Kite client
+    when there is a login today, else None (the caller falls back to the max-loss estimate)."""
+    global _MARGIN_KITE
+    k = get_kite()
+    if not hasattr(k, "ib"):
+        return k
+    if _MARGIN_KITE is None:
+        import os
+        token = os.getenv("KITE_ACCESS_TOKEN", "")
+        if not token or os.getenv("PRICE_SOURCE", "auto").lower() == "ibkr":
+            _MARGIN_KITE = False
+        else:
+            from hub.sources.kite import PacedKite
+            _MARGIN_KITE = PacedKite(api_key=os.getenv("KITE_API_KEY", ""))
+            _MARGIN_KITE.set_access_token(token)
+    return _MARGIN_KITE or None
 
 
 def _nfo_instruments():
@@ -166,7 +202,10 @@ def get_span_margin(legs) -> float | None:
 
     result = None
     try:
-        kite = get_kite()
+        kite = _margin_kite()
+        if kite is None:
+            _SPAN_MARGIN_CACHE[key] = None
+            return None
         params = [{
             "exchange":         leg.get("exchange", "NFO"),
             "tradingsymbol":    leg["tradingsymbol"],

@@ -76,9 +76,16 @@ jobs:
             echo "Attempt $attempt: no token yet. Relay answered: $RESP"
             if [ "$attempt" -lt 4 ]; then sleep $((attempt * 5)); fi
           done
-          if [ -z "$TOKEN" ]; then echo "No Kite token for today after 4 attempts. Last relay answer: $RESP"; exit 1; fi
+          # 23 Dec 2026: no login is no longer a stop (11 Dec 2026: the whole evening run, NIFTY forecasts included,
+          # was skipped). NSE prices come from NSE's files and IBKR; only SENSEX, gold, crude and the dollar wait.
+          if [ -z "$TOKEN" ]; then echo "::notice title=No Kite login today::SENSEX, gold, crude and the dollar rate are not updated"; exit 0; fi
           echo "::add-mask::$TOKEN"
           echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: Tunnel to the IBKR gateway (NSE option prices; hub/sources/ibkite.py)
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: bash infra/ib_tunnel.sh
 
       - name: Run daily job (refresh prices, settle, forecast, publish feed)
         env:

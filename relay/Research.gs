@@ -39,6 +39,7 @@ function chartData_(symbol, range) {
     // No Kite login yet today (or Kite refused): NSE's daily closes, free; BharatStock as a last resort.
     const nse = nseChart_(sym);
     if (!nse.error) {
+      ibToday_(nse, sym);                         // 23 Dec 2026: today's IBKR price as the last bar (Prices.gs)
       const why = out.reason === 'no_login' ? 'candles and intraday appear after the morning Kite login' : out.reason;
       nse.note = (spec.interval !== 'day' ? 'showing daily closes; ' : '') + why;
       out = nse;
@@ -56,7 +57,7 @@ function chartData_(symbol, range) {
   // 3 Dec 2026: when the prices were read, so a page can say "Live · 11:42 IST" truthfully; daily bars carry today's live
   // price in market hours, so they are kept 2 minutes then (they were kept 30, and the phone showed a 30-minute-old
   // price as "Live").
-  if (!out.error) out.at = Utilities.formatDate(new Date(), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss");
+  if (!out.error) out.at = out.px_at || Utilities.formatDate(new Date(), 'Asia/Kolkata', "yyyy-MM-dd'T'HH:mm:ss");
   if (!out.error && out.source !== 'bharatstock') {
     const ttl = out.source === 'kite' ? (marketHoursIst_() ? 55 : spec.interval === 'day' ? 1800 : 120) : 300;   // pages refresh each minute in market hours
     try { cache.put(key, JSON.stringify(out), ttl); } catch (e) { /* too large: fine */ }
@@ -161,6 +162,17 @@ function nseChart_(sym) {
   (d.dates || []).forEach((day, i) => { if (row[i] != null) c.push([day, null, null, null, row[i], null]); });
   if (!c.length) return { error: 'NSE has no trades for ' + sym + ' in the last year', reason: 'no_trades' };
   return { symbol: sym, source: 'nse', interval: 'day', candles: c, nifty: niftyDaily_(c[0][0]) };
+}
+
+// Today's price from IBKR (the company table, at most 20 minutes old) on a chart of NSE daily closes, as Kite's daily bars
+// carry today's live price; px_at is when IBKR read it, so the page's "Live" time is true.
+function ibToday_(chart, sym) {
+  const p = ibPrice_(sym), now = istNow_();
+  if (!p || !marketHoursIst_() || !chart.candles || !chart.candles.length) return;
+  const c = chart.candles, last = c[c.length - 1], bar = [now.date, null, null, null, p.last, null];
+  if (String(last[0]) === now.date) c[c.length - 1] = bar;
+  else if (String(last[0]) < now.date) c.push(bar);
+  chart.px_at = now.date + 'T' + p.hm + ':00';
 }
 
 // Nothing could draw the chart: say what each source said, and the quickest fix.

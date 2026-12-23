@@ -345,6 +345,10 @@ def probe(symbols: list[str]) -> int:
     if k is None:
         return 1
     t0 = time.time()
+    for term in ("INDIA VIX", "INDIAVIX", "VIX"):
+        hits = [f"{d.contract.symbol}/{d.contract.secType}/{d.contract.primaryExchange or d.contract.exchange}"
+                for d in (k.ib.reqMatchingSymbols(term) or [])]
+        print(f"search {term!r}: {hits[:8]}")
     q = k.quote(["NSE:NIFTY 50", "NSE:NIFTY BANK", "NSE:INDIA VIX"] + [f"NSE:{s}" for s in symbols])
     for key, v in q.items():
         print(f"{key:18s} last {v['last_price']:>10,.2f}  prev close {v['ohlc']['close']:>10,.2f}  type {v['data_type']}")

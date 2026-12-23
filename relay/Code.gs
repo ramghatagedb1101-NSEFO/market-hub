@@ -19,6 +19,8 @@
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
+  if (p.src === 'ibkr') SNAP_SRC_ = 'ibkr';           // check the IBKR strip on its own (Prices.gs)
+  if (p.mode === 'ibcheck') return json_(ibCheck_(p.key || ''));
   if (p.mode === 'token') return handleToken_(p);
   if (p.mode === 'quote') return handleQuote_();
   if (p.mode === 'check') return handleCheck_(p);
@@ -57,6 +59,8 @@ function doPost(e) {
   if (p.mode === 'push_key') return json_(pushKey_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'push_keys_init') return json_(pushKeysInit_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'bot_ask') return json_(botAsk_(p.key || '', (e.postData && e.postData.contents) || ''));
+  if (p.mode === 'ibsnap') return json_(ibSnapPut_(p.key || '', (e.postData && e.postData.contents) || ''));
+  if (p.mode === 'ibprices') return json_(ibPricesPut_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'algo_live') return json_(algoLivePut_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (p.mode === 'push_drop') return json_(pushDrop_(p.key || '', (e.postData && e.postData.contents) || ''));
   if (/^app_/.test(p.mode || '')) return json_(appApi_(p.mode, (e.postData && e.postData.contents) || ''));

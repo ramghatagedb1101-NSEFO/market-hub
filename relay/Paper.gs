@@ -73,7 +73,8 @@ function paperInstrument_(t) {
 function paperLtp_(keys) {
   keys = keys.filter(Boolean);
   const headers = kiteHeaders_();
-  if (!keys.length || !headers) return {};
+  if (!keys.length) return {};
+  if (!headers) return ibLtp_(keys);                       // 23 Dec 2026: IBKR's prices without a Kite login (Prices.gs)
   try {
     const qs = keys.map(k => 'i=' + encodeURIComponent(k)).join('&');
     const body = JSON.parse(UrlFetchApp.fetch('https://api.kite.trade/quote/ltp?' + qs, { muteHttpExceptions: true, headers: headers }).getContentText());

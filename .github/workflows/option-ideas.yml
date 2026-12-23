@@ -38,7 +38,7 @@ jobs:
       group: daily-forecast
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -62,9 +62,17 @@ jobs:
             [ -n "$TOKEN" ] && break
             sleep $((attempt * 5))
           done
-          if [ -n "$TOKEN" ]; then echo "::add-mask::$TOKEN"; echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"; else echo "::warning::no Kite login today: not screened"; fi
+          echo "OPEN_DAY=1" >> "$GITHUB_ENV"
+          if [ -n "$TOKEN" ]; then echo "::add-mask::$TOKEN"; echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"; else echo "no Kite login today: IBKR prices only"; fi
+      # 23 Dec 2026 (owner: no daily-login dependency): option prices from IBKR through the trading machine; Kite is
+      # the fallback when the tunnel or the gateway is down
+      - name: Tunnel to the IBKR gateway
+        if: env.OPEN_DAY == '1'
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: bash infra/ib_tunnel.sh
       - name: Screen and email new ideas
-        if: env.KITE_ACCESS_TOKEN != ''
+        if: env.OPEN_DAY == '1' && (env.KITE_ACCESS_TOKEN != '' || env.IB_PORT != '')
         env:
           KITE_API_KEY: ${{ secrets.KITE_API_KEY }}
           PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
@@ -72,7 +80,7 @@ jobs:
           RELAY_KEY: ${{ secrets.RELAY_KEY }}
         run: python -m hub.stocks
       - name: Save to the private repo
-        if: always() && env.KITE_ACCESS_TOKEN != ''
+        if: always() && env.OPEN_DAY == '1' && (env.KITE_ACCESS_TOKEN != '' || env.IB_PORT != '')
         env:
           PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: python -m hub.site_data push "option ideas $(TZ=Asia/Kolkata date +'%F %H:%M')"

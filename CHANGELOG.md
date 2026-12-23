@@ -2,6 +2,27 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Wed 23 Dec 2026, ~08:15 IST: NSE prices from IBKR, so the daily Kite login is optional
+- Owner: "What is needed to remove the dependency for me to login everyday", then "yes" to a test (Mon 21 Dec 10:35:
+  IBKR gave live bid/ask on all 144 options of 12 stocks, spreads 0.9-1.8%), then "i need all prices" and "go ahead" to
+  option A: every NSE price from IBKR, Kite only for what IBKR does not have here (SENSEX, MCX gold/crude, the dollar
+  rate, GIFT Nifty, SPAN margins).
+- Stock option screen: `hub/sources/ibkite.py` answers Kite's calls (quote, ltp, instruments, daily candles) from the
+  IBKR gateway on the trading machine, with Kite's field names, so the screen's logic is unchanged. GitHub jobs reach it
+  through an SSH tunnel (`infra/ib_tunnel.sh`). Used in market hours and whenever there is no Kite login; Kite stays as
+  the fallback. Contract lists from Kite's public file (no login). IBKR streams about 100 prices at a time for the
+  account, so prices are read in rounds of 40; every price is still read. Without a login, lots are sized on max loss
+  (IBKR has no margin call), as already happened whenever Kite's margin call failed.
+- Phone and dashboard: `trader/pricefeed.py` (new `pricefeed.service` on the trading machine) posts NIFTY, BANK NIFTY,
+  India VIX, the watchlist, price-alert companies, open paper trades and expiry-day NIFTY / BANK NIFTY options to the
+  relay every 10 s while a page is open (30 s otherwise), and every library company's price about every 5 minutes.
+  The relay (`relay/Prices.gs`) serves them whenever Kite has no login or fails, in the same shape, so pages and jobs
+  read them unchanged (strip, expiry meter and tape, watchlist, price alerts, paper trading, company chart's last bar).
+- Found on the way: on Fri 11 Dec 2026 (no login) the whole evening job stopped at the token step, NIFTY forecasts
+  included. It now carries on (SENSEX waits for a login day). Expiry dates no longer need the login either.
+- Still Kite-only: SENSEX and its options, gold, crude, the dollar rate, GIFT Nifty (the pre-open estimate), intraday
+  chart candles (charts show daily closes plus today's IBKR price without a login).
+
 ## Thu 17 Dec 2026, ~07:00 IST: weekly check-up email, Saturdays 09:00 IST
 - Owner: "build the weekly check-up email" (asked how the app rates; the honest gap was that nobody can see at a
   glance what is working). One short email a week: NIFTY's week, then one line per part, then the detail:
