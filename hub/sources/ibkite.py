@@ -333,6 +333,25 @@ def connect() -> IBKite | None:
     return _CLIENT or None
 
 
+def quote_client():
+    """The price client a job should use (23 Dec 2026): IBKR in market hours and whenever there is no Kite login (when the
+    tunnel is up: IB_PORT set by infra/ib_tunnel.sh), else Kite; PRICE_SOURCE=ibkr / kite forces one. Raises when neither
+    is available, as kite.client() did without a login."""
+    src = os.getenv("PRICE_SOURCE", "auto").lower()
+    has_kite = bool(os.getenv("KITE_ACCESS_TOKEN")) and src != "ibkr"
+    if src == "ibkr" or (src == "auto" and os.getenv("IB_PORT") and (in_session() or not has_kite)):
+        ib = connect()
+        if ib is not None:
+            print("  [PRICES] from IBKR")
+            return ib
+    if not has_kite:
+        raise RuntimeError("no prices: no IBKR connection and no Kite login today")
+    from .kite import PacedKite
+    k = PacedKite(api_key=os.getenv("KITE_API_KEY", ""))
+    k.set_access_token(os.environ["KITE_ACCESS_TOKEN"])
+    return k
+
+
 def in_session(now: datetime | None = None) -> bool:
     from .. import holidays
     now = now or datetime.now(IST)

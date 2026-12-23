@@ -198,7 +198,8 @@ def _archive_stale_session(today_str: str) -> None:
 
 
 def main() -> dict:
-    k = kite.client()
+    from .sources import ibkite
+    k = ibkite.quote_client()        # 23 Dec 2026: IBKR in market hours / without a Kite login, else Kite
     instruments = k.instruments("NFO")
     opts = [i for i in instruments if i["name"] == UNDERLYING and i["instrument_type"] in ("CE", "PE")]
     today = datetime.now(config.IST).date()

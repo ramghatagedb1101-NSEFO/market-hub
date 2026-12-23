@@ -84,13 +84,9 @@ def get_kite():
     from hub.sources import ibkite
     src = os.getenv("PRICE_SOURCE", "auto").lower()
     has_kite = bool(os.getenv("KITE_ACCESS_TOKEN")) and src != "ibkr"
-    want_ib = src == "ibkr" or (src == "auto" and os.getenv("IB_PORT") and (ibkite.in_session() or not has_kite))
-    if want_ib:
-        ib = ibkite.connect()
-        if ib is not None:
-            print("  [PRICES] from IBKR")
-            _KITE = ib
-            return ib
+    if src == "ibkr" or (src == "auto" and os.getenv("IB_PORT") and (ibkite.in_session() or not has_kite)):
+        _KITE = ibkite.quote_client()            # IBKR if it connects; else Kite, or "no prices" without a login
+        return _KITE
     # Paced client shared with the hub (14 Oct 2026, Kite audit): quote calls >= 1.05 s apart across the job,
     # "Too many requests" retried, quotes over 500 instruments split, the NFO list downloaded once a day. This
     # module's ~100-150 quote calls a run used to go out back to back and Kite quietly refused some.

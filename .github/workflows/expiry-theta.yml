@@ -72,12 +72,18 @@ jobs:
             echo "Attempt $attempt: no token yet. Relay answered: $RESP"
             if [ "$attempt" -lt 4 ]; then sleep $((attempt * 5)); fi
           done
-          if [ -z "$TOKEN" ]; then echo "No Kite token for today after 4 attempts. Last relay answer: $RESP"; exit 1; fi
+          # 23 Dec 2026: no login is no longer a stop; prices come from IBKR (next step)
+          if [ -z "$TOKEN" ]; then echo "no Kite login today: IBKR prices only"; exit 0; fi
           echo "::add-mask::$TOKEN"
           echo "KITE_ACCESS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
         env:
           RELAY_URL: ${{ secrets.RELAY_URL }}
           RELAY_KEY: ${{ secrets.RELAY_KEY }}
+
+      - name: Tunnel to the IBKR gateway (option prices; hub/sources/ibkite.py)
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+        run: bash infra/ib_tunnel.sh
 
       - name: Expiry-day theta harvest (NIFTY iron condor, suggestion or hold/exit read)
         env:
