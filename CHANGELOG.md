@@ -23,7 +23,13 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
 - Company charts without a login: today's IBKR price as the last daily bar; 1D / 5D / 1M intraday candles are asked of
   the machine (`?mode=ibchart`) and appear on the page's next one-minute refresh. The expiry-theta screen (Mon/Tue)
   reads IBKR the same way (`ibkite.quote_client`).
-- Still Kite-only: SENSEX and its options, gold, crude, the dollar rate, GIFT Nifty (the pre-open estimate), SPAN margins.
+- First day (Wed 23 Dec 2026): the 10:07 and 14:07 screens ran on IBKR (50 stocks, 3,378 options, about 14 minutes
+  each; one new idea at 14:07, MAXHEALTH bull put spread, SPAN margin from Kite as the owner was logged in). Open
+  interest per option comes through in shares, as Kite's. The price feed priced 2,492 of 2,694 library companies all
+  day, a full table every 7-10 minutes. Fixed: IBKR has no India VIX, and those two runs used a stale cached 15.67
+  (actual 13.07); the screen now takes Kite's VIX when logged in, else NSE's latest official close.
+- Still Kite-only: SENSEX and its options, gold, crude, the dollar rate, GIFT Nifty (the pre-open estimate), SPAN
+  margins, and India VIX on the phone's strip (the screen uses NSE's close without a login).
 
 ## Thu 17 Dec 2026, ~07:00 IST: weekly check-up email, Saturdays 09:00 IST
 - Owner: "build the weekly check-up email" (asked how the app rates; the honest gap was that nobody can see at a

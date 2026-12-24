@@ -535,11 +535,13 @@ def get_market_context() -> dict:
         except Exception:
             ctx = {}
     vix = ctx.get("vix_prev_close")
+    live_vix = False
     try:
         q = get_kite().quote(["NSE:INDIA VIX", "NSE:NIFTY 50", "NSE:NIFTY BANK"])
         v = q.get("NSE:INDIA VIX", {})
         if v.get("last_price"):
             vix = v["last_price"]
+            live_vix = True
         for key, dst in (("NSE:NIFTY 50", "nifty50"), ("NSE:NIFTY BANK", "banknifty")):
             d = q.get(key, {})
             lp = d.get("last_price")
@@ -550,8 +552,34 @@ def get_market_context() -> dict:
                     ctx[dst + "_chg"] = round((lp - pc) / pc * 100, 2)
     except Exception:
         pass
+    if not live_vix:
+        vix = _vix_fallback(vix)
     ctx["india_vix"] = vix
     return ctx
+
+
+def _vix_fallback(cached):
+    """India VIX when the price client has none (23 Dec 2026: IBKR does not carry it, and the run used the vendored
+    file's stale 15.67 against a real 13.07): Kite when there is a login today, else NSE's latest official close
+    (state/market/daily.json in the private repo, hub/market_daily.py), else the cached value."""
+    try:
+        k = _margin_kite()
+        if k is not None:
+            v = (k.quote(["NSE:INDIA VIX"]).get("NSE:INDIA VIX") or {}).get("last_price")
+            if v:
+                return v
+    except Exception:
+        pass
+    try:
+        from hub.expiry_history import load
+        days = load("state/market/daily.json") or {}
+        for d in sorted(days, reverse=True):
+            if (days[d] or {}).get("vix"):
+                print(f"  [VIX] NSE close of {d}: {days[d]['vix']}")
+                return days[d]["vix"]
+    except Exception:
+        pass
+    return cached
 
 
 def get_expiry_close(symbol: str, expiry_str: str):
