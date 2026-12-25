@@ -72,6 +72,20 @@ jobs:
           RELAY_URL: ${{ secrets.RELAY_URL }}
         run: python -m hub.live
 
+      # 25 Dec 2026: what a day without a Kite login would show (relay Prices.gs), read every run so a gap is seen before
+      # it is needed. Log only, never stops the job.
+      - name: Check the IBKR price strip (market hours)
+        env:
+          RELAY_URL: ${{ secrets.RELAY_URL }}
+        run: |
+          hm=$(TZ=Asia/Kolkata date +%H%M)
+          if [ "$hm" -ge 0920 ] && [ "$hm" -le 1528 ] && python -c "import sys; from datetime import datetime; from hub import config, holidays; sys.exit(0 if holidays.is_session(datetime.now(config.IST).date()) else 1)"; then
+            curl -s -L -G --max-time 40 "$RELAY_URL" --data-urlencode "mode=quote" --data-urlencode "src=ibkr" | python -c '
+          import json, sys
+          d = json.load(sys.stdin); n = (d.get("indices") or {}).get("NIFTY")
+          print("IBKR strip", d.get("ts"), "NIFTY", n) if n else print("::warning title=IBKR prices::" + str(d.get("error") or "no NIFTY price"))' || true
+          fi
+
       # Expiry meter (13 Oct 2026): records the meter's reading and, after 15:45 IST, the close it learns from; writes the
       # phone's expiry.json from the same answer (relay Expiry.gs). No-op on other days.
       - name: Expiry meter reading

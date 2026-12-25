@@ -2,6 +2,12 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Fri 25 Dec 2026, ~16:30 IST: price feed drops prices that stop coming
+- The company table kept a company's last price when IBKR stopped sending it, stamped with the current time (so its
+  constant "2,492 priced" proved less than reported on 23 Dec). Each pass now starts empty (`trader/pricefeed.py`).
+- `live.yml` reads the IBKR strip (`?mode=quote&src=ibkr`) on every market-hours run and warns if NIFTY is missing: the
+  no-login view had not been checked in market hours yet.
+
 ## Wed 23 Dec 2026, ~08:15 IST: NSE prices from IBKR, so the daily Kite login is optional
 - Owner: "What is needed to remove the dependency for me to login everyday", then "yes" to a test (Mon 21 Dec 10:35:
   IBKR gave live bid/ask on all 144 options of 12 stocks, spreads 0.9-1.8%), then "i need all prices" and "go ahead" to

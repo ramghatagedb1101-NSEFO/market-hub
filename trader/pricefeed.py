@@ -84,6 +84,7 @@ class Feed:
         self.syms_day = None
         self.pos = 0
         self.table: dict = {}
+        self.building: dict = {}
         self.table_due = 0.0
         self.fails = 0
         self.nifty: dict = {}
@@ -159,13 +160,16 @@ class Feed:
         # a slice of the full company table
         if self.syms_day != now.date():
             self.syms, self.syms_day, self.pos = companies(), now.date(), 0
+            self.building = {}
         if self.syms:
             part = self.syms[self.pos:self.pos + SLICE]
             self.pos += SLICE
             for k, v in slim(self.k.quote([f"NSE:{s}" for s in part])).items():
-                self.table[k[4:]] = v[:2]
+                self.building[k[4:]] = v[:2]
             if self.pos >= len(self.syms):
                 self.pos = 0
+                # 25 Dec 2026: each pass starts empty; before, a company IBKR stopped pricing kept its old price as current
+                self.table, self.building = self.building, {}
                 if time.time() >= self.table_due:
                     try:
                         r = post("ibprices", {"ts": int(time.time() * 1000), "hm": now.strftime("%H:%M"),
