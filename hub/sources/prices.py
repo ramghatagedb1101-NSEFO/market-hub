@@ -15,6 +15,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .. import config
+from kiteconnect.exceptions import TokenException
+
 from . import kite, nse
 
 
@@ -60,8 +62,13 @@ def refresh(path: Path = config.PRICES_FILE) -> dict:
             if start > end:
                 continue
             exchange, symbol = spec["kite"]
-            token = kite.instrument_token(k, exchange, symbol)
-            have.update(kite.daily_closes(k, token, start, end))
+            try:
+                token = kite.instrument_token(k, exchange, symbol)
+                have.update(kite.daily_closes(k, token, start, end))
+            except TokenException as exc:
+                # 25 Dec 2026: a login Kite no longer accepts (Thu 24 Dec, 20:30 run) is the same as no login: this index
+                # waits for the next run with one; before, it stopped the NIFTY forecasts too.
+                print(f"::warning title=Kite login not accepted::{idx} close not updated ({exc})")
 
     _save(path, raw)
     return raw

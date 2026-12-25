@@ -7,6 +7,9 @@ Newest first. Dates are IST. "Login" covers how the Kite access token gets from 
   constant "2,492 priced" proved less than reported on 23 Dec). Each pass now starts empty (`trader/pricefeed.py`).
 - `live.yml` reads the IBKR strip (`?mode=quote&src=ibkr`) on every market-hours run and warns if NIFTY is missing: the
   no-login view had not been checked in market hours yet.
+- The Thu 24 Dec 20:30 evening run stopped because Kite no longer accepted the day's login. A rejected login now counts as
+  no login: only SENSEX waits (`hub/sources/prices.py`). Run on real data in both states, no login and rejected login:
+  NIFTY and BANK NIFTY update, SENSEX stays at its last close.
 
 ## Wed 23 Dec 2026, ~08:15 IST: NSE prices from IBKR, so the daily Kite login is optional
 - Owner: "What is needed to remove the dependency for me to login everyday", then "yes" to a test (Mon 21 Dec 10:35:
