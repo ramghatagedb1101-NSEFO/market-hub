@@ -133,6 +133,26 @@ def us_close(flows: dict, today: date) -> dict:
             **({"nasdaq_session": nq[1]} if sp and nq and nq[1] != sp[1] else {})}
 
 
+TRAIL_AFTER, TRAIL_BY = 20, 10       # percent
+
+
+def with_trail(item: dict) -> dict:
+    """The evening pick with a trailing stop: 10% behind the best price once 20% in profit; the fixed target then no longer
+    applies (owner, 28 Dec 2026: "yes add the trailing stop loss"). None of the 38 strategies the evening rule picked since
+    May had one. Replayed May - 22 Dec 2026, one NIFTY lot: -18,653 without, +15,098 with it (all of the gain in the first
+    half: +20,532, then -5,434 against +9,968 without). A strategy with a trailing stop of its own keeps it."""
+    ex = item.get("exits") or {}
+    if ex.get("trail"):
+        return item
+    return dict(item, exits=dict(ex, trail_after_type="pct", trail_after=TRAIL_AFTER, trail_type="pct", trail=TRAIL_BY))
+
+
+def trail_words(item: dict) -> str:
+    ex = item.get("exits") or {}
+    pct = lambda k: f"{float(ex.get(k) or 0):g}" + ("%" if ex.get(k + "_type") != "points" else " points")
+    return f"trailing stop {pct('trail')} behind once {pct('trail_after')} in profit"
+
+
 def match_choice(b: dict, today: date, gap: float | None = None) -> tuple[dict | None, str]:
     """Autopilot by market match (16 Nov 2026, owner: "Matches today's market should be one of the option for auto mode.
     actually the default one"): the evening's pick (hub/match.py -> relay -> strategies.json "match_pick"). None, and a
@@ -150,7 +170,7 @@ def match_choice(b: dict, today: date, gap: float | None = None) -> tuple[dict |
     if gap is not None and abs(gap) >= GAP_SKIP:
         return None, (f"market match: NIFTY opened {gap:+.2f}% from yesterday's close (big gap, {GAP_SKIP}% or more); "
                       "the pick sits today out")
-    item = dict(item, id=item.get("id") or "m_" + str(p.get("key")), name=item.get("name") or p.get("name"))
+    item = with_trail(dict(item, id=item.get("id") or "m_" + str(p.get("key")), name=item.get("name") or p.get("name")))
     # 3 Dec 2026: "evening of 2026-12-02: made 34941 per lot" -> "evening of Wed 2 Dec 2026: made ₹34,941 per lot"
     try:
         d = date.fromisoformat(str(p.get("asof"))[:10])
@@ -163,4 +183,4 @@ def match_choice(b: dict, today: date, gap: float | None = None) -> tuple[dict |
     except (TypeError, ValueError):
         made = "made money"
     return item, (f"matches today's market (evening of {when}): {made} per lot in the 30 days after "
-                  f"{p.get('won')} of 5 similar stretches")
+                  f"{p.get('won')} of 5 similar stretches; {trail_words(item)}")

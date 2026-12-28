@@ -2,6 +2,18 @@
 
 Newest first. Dates are IST. "Login" covers how the Kite access token gets from your morning login into the daily job.
 
+## Mon 28 Dec 2026, ~16:55 IST: autopilot's evening pick gets a trailing stop
+- Owner, on Thursday's paper loss of 6,142 rupees: "why there was no trailing stoploss?", then "yes add the trailing stop loss".
+  Every strategy autopilot takes from the evening market match now trails 10% behind the best price once 20% in profit;
+  the fixed target then no longer applies (`trader/autopilot.py` `with_trail`). A strategy with its own trailing stop
+  keeps it; one that passed the full test (the expiry-day strangle) runs as tested.
+- Why: none of the 38 strategies picked since May had one. Every session May - 22 Dec 2026 replayed with the pick known
+  the evening before, one NIFTY lot: -18,653 as it was; +15,098 with this; +8,856 at 15% behind; -3,176 at 20% behind
+  from 25%; -32,904 with the stop-loss capped at 25% (not used). Not proven: the gain is all in the first half (+20,532,
+  then -5,434 against +9,968 without). The 24 Dec trade was never in profit, so no trailing stop would have acted.
+- The way of picking stays (owner: "stick to it if there is no better option"): ten other rules that weigh recent results
+  lost 7,507 to 49,122 over the same days.
+
 ## Fri 25 Dec 2026, ~16:30 IST: price feed drops prices that stop coming
 - The company table kept a company's last price when IBKR stopped sending it, stamped with the current time (so its
   constant "2,492 priced" proved less than reported on 23 Dec). Each pass now starts empty (`trader/pricefeed.py`).

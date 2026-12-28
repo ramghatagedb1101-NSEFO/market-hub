@@ -107,6 +107,8 @@ As of Sun 15 Nov 2026, ~23:00 IST. Start with the 14 Nov HANDOVER just below, th
   opening range, EMA / SMA / RSI / ATR, % moves, option price, days to expiry, numbers), groups ("(A and B) or (C and
   D)"), exits, intraday / carry, per-strategy limits, "Market conditions" tags. Placeholders greyed out: put-call ratio,
   open interest change, futures VWAP. No strategies saved yet.
+- **Autopilot trailing stop** (28 Dec 2026): the evening pick trails 10% behind once 20% in profit, no fixed target after that. Check
+  the first "trail-on" journal line on a sold option: IBKR's own trailing order on a sold option has not been seen live.
 - **Autopilot**: built and tested, not switched on. Checks 09:30 / 11:00 / 13:00; picks among strategies tagged for
   today's condition the best record there (10+ trades, in profit after charges; back-test + paper); else the
   fallback, else watch. Expect the fallback most days until back-tests cover every day.

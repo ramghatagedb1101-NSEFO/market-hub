@@ -1054,6 +1054,19 @@ def test_match_choice():
     ok("match: big opening gap sits out", match_choice({"match_pick": pick}, _d(2026, 11, 17), -0.85)[0] is None
        and match_choice({"match_pick": pick}, _d(2026, 11, 17), 1.2)[0] is None)
     ok("match: normal open runs", match_choice({"match_pick": pick}, _d(2026, 11, 17), 0.4)[0] is not None)
+    # 28 Dec 2026 (owner: "yes add the trailing stop loss"): every evening pick trails; one with its own keeps it
+    from trader.autopilot import first_choice
+    off = {"sl_type": "pct", "sl": 60.0, "target_type": "pct", "target": 35.0, "trail_after": 20, "trail": 0.0, "exit_by": "15:15"}
+    ex = lambda e: match_choice({"match_pick": dict(pick, strategy=dict(pick["strategy"], exits=e))}, _d(2026, 11, 17))[0]["exits"]
+    got = ex(off)
+    ok("match: trailing stop added", (got["trail_after"], got["trail"], got["trail_type"]) == (20, 10, "pct"), got)
+    ok("match: stop-loss and exit time unchanged", (got["sl"], got["exit_by"]) == (60.0, "15:15") and off["trail"] == 0.0, got)
+    ok("match: a trailing stop of its own is kept", ex(dict(off, trail_after=30, trail=15.0)) == dict(off, trail_after=30, trail=15.0))
+    ok("match: the reason names it", "trailing stop 10% behind once 20% in profit" in why, why)
+    p = {"key": "a", "name": "S", "by_regime": {"expiry_day": {"trades": 62, "profit": 11172, "won": 49}},
+         "strategy": {"id": "p_a", "name": "S", "index": "NIFTY", "exits": dict(off)}}
+    ok("match: a strategy that passed testing is left as tested",
+       first_choice({"passed": [p], "match_pick": pick}, {"NIFTY": "expiry_day"}, 0.1, _d(2026, 11, 17), set())[0]["exits"] == off)
 
 
 def test_live_push():
